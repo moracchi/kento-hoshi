@@ -430,8 +430,10 @@
         }
         const targetBar = trainNear ? 0 : Math.PI * 0.44; // 0で水平遮断、上げる時は約80度
         cr.currentAngle = THREE.MathUtils.lerp(cr.currentAngle, targetBar, Math.min(1, dt * 5));
-        cr.bars[0].rotation.z = cr.currentAngle;
-        cr.bars[1].rotation.z = -cr.currentAngle;
+        // bars[0](南側): +Zへ伸びるので -rotation.x で上へ上がる
+        // bars[1](北側): -Zへ伸びるので +rotation.x で上へ上がる
+        cr.bars[0].rotation.x = -cr.currentAngle;
+        cr.bars[1].rotation.x = cr.currentAngle;
 
         const blink = trainNear && Math.floor(elapsed * 4.5) % 2 === 0;
         const blinkB = trainNear && !blink;
@@ -575,7 +577,10 @@
     return g;
   }
 
-  /** 踏切（遮断機＋交互点滅警報灯）の3Dモデル */
+  /**
+   * 踏切（線路と直角に交わる横断板＋線路と平行に降りて道路を遮断する遮断機＋道路側向きの警報灯）
+   * ローカル座標：Z軸 = 線路方向、X軸 = 横断道路方向
+   */
   function buildRailCrossing() {
     const group = new THREE.Group();
     const bars = [];
@@ -584,24 +589,63 @@
 
     const postMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.5 });
     const blackMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.6 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 });
+    const stripeGreenMat = new THREE.MeshStandardMaterial({ color: 0x20c997, roughness: 0.75 });
+    const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8f9fa, roughness: 0.75 });
 
+    // 線路を直角（X方向）にまたぐ踏切の横断舗装板（レール高さを滑らかに覆う）
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.14, 2.8), deckMat);
+    deck.position.set(0, 0.18, 0);
+    deck.receiveShadow = true;
+    group.add(deck);
+
+    // 歩行者用グリーン帯＆白線（横断方向がひと目で分かる！）
+    [-1.15, 1.15].forEach((zOff) => {
+      const gBand = new THREE.Mesh(new THREE.BoxGeometry(5.04, 0.02, 0.36), stripeGreenMat);
+      gBand.position.set(0, 0.255, zOff);
+      group.add(gBand);
+    });
+    [-2.05, 2.05].forEach((xOff) => {
+      const stopLine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 2.6), stripeWhiteMat);
+      stopLine.position.set(xOff, 0.255, 0);
+      group.add(stopLine);
+    });
+
+    // 線路の左右（X = -2.3 と +2.3）に踏切機を向かい合わせに配置
+    // side = -1: x = -2.3, z = -1.55（棒が +Z 方向へ伸びて道路を塞ぐ）
+    // side = +1: x = +2.3, z = +1.55（棒が -Z 方向へ伸びて道路を塞ぐ）
     [-1, 1].forEach((side) => {
-      const baseX = side * 2.35;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.2, 8), postMat);
-      post.position.set(baseX, 1.6, side * 1.0);
+      const baseX = side * 2.3;
+      const baseZ = side * 1.55;
+
+      // 柱本体（黄色×黒のトラ柄アクセント）
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.25, 8), postMat);
+      post.position.set(baseX, 1.62, baseZ);
+      post.castShadow = true;
       group.add(post);
 
-      // バッテン標識
-      const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.08), postMat);
-      cross1.position.set(baseX, 2.95, side * 1.0);
-      cross1.rotation.z = 0.6;
-      group.add(cross1);
-      const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.08), blackMat);
-      cross2.position.set(baseX, 2.95, side * 1.05);
-      cross2.rotation.z = -0.6;
-      group.add(cross2);
+      for (let b = 0; b < 4; b++) {
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.22, 8), blackMat);
+        ring.position.set(baseX, 0.45 + b * 0.65, baseZ);
+        group.add(ring);
+      }
 
-      // 赤色警報灯2つ
+      // バッテン標識＆警報灯ユニット（道路側から真正面に見えるよう Y軸90度回転して X向きに配置！）
+      const headUnit = new THREE.Group();
+      headUnit.position.set(baseX, 0, baseZ);
+      headUnit.rotation.y = side * (Math.PI / 2);
+
+      // バッテン標識（道路から正面に見える）
+      const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.16, 0.08), postMat);
+      cross1.position.set(0, 2.95, 0.14);
+      cross1.rotation.z = 0.6;
+      headUnit.add(cross1);
+      const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.16, 0.08), blackMat);
+      cross2.position.set(0, 2.95, 0.18);
+      cross2.rotation.z = -0.6;
+      headUnit.add(cross2);
+
+      // 赤色警報灯2つ（横並びで道路に向かって点滅、背面からも見える球体）
       const lampMatA = new THREE.MeshStandardMaterial({
         color: 0xff5252,
         emissive: 0xff1744,
@@ -612,24 +656,36 @@
         emissive: 0xff1744,
         emissiveIntensity: 0.05
       });
+      const lampBar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.1), blackMat);
+      lampBar.position.set(0, 2.35, 0.1);
+      headUnit.add(lampBar);
+
       const lA = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), lampMatA);
-      lA.position.set(baseX - 0.22, 2.35, side * 1.0);
+      lA.position.set(-0.24, 2.35, 0.14);
       const lB = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), lampMatB);
-      lB.position.set(baseX + 0.22, 2.35, side * 1.0);
-      group.add(lA, lB);
+      lB.position.set(0.24, 2.35, 0.14);
+      headUnit.add(lA, lB);
       lampsA.push(lA);
       lampsB.push(lB);
 
-      // 遮断棒ピボット
+      group.add(headUnit);
+
+      // 遮断機ボックス（黄色い根元ユニット）
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.32), postMat);
+      box.position.set(baseX, 1.08, baseZ);
+      group.add(box);
+
+      // 遮断棒ピボット（線路と平行 = Z軸方向に伸びて、横断道路を塞ぐ！）
       const pivot = new THREE.Group();
-      pivot.position.set(baseX, 1.15, side * 1.0);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.11, 0.11), postMat);
-      bar.position.x = -side * 1.15;
+      pivot.position.set(baseX, 1.12, baseZ);
+      const barLen = 2.95;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, barLen), postMat);
+      bar.position.z = -side * (barLen * 0.5);
       pivot.add(bar);
-      // 黒いストライプ飾り
-      for (let k = 0; k < 4; k++) {
-        const st = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.125, 0.125), blackMat);
-        st.position.x = -side * (0.35 + k * 0.55);
+      // 黒いトラ柄ストライプ飾り
+      for (let k = 0; k < 5; k++) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.125, 0.24), blackMat);
+        st.position.z = -side * (0.35 + k * 0.56);
         pivot.add(st);
       }
       group.add(pivot);

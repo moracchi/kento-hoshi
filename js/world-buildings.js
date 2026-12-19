@@ -8,6 +8,38 @@
   const R = KenSphere.PLANET_RADIUS;
   const reg = KenSphere.WorldRegistry;
 
+  /** アニメーションする装飾メッシュ（光るマーカーやエレベーターリング） */
+  let animatedProps = [];
+
+  /**
+   * 入口前に置く「くるくる光るポップな星リングマーカー」を作成
+   */
+  function createActionRing(colorHex, x, z) {
+    const holder = new THREE.Group();
+    const drop = sphereDrop(x || 0, z || 0);
+    holder.position.set(x || 0, 0.22 + drop, z || 0);
+
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      emissive: colorHex,
+      emissiveIntensity: 0.85,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.88
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.1, 8, 24), ringMat);
+    ring.rotation.x = Math.PI / 2;
+    holder.add(ring);
+
+    // 浮かぶダイヤ星マーク
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), ringMat);
+    gem.position.y = 0.85;
+    holder.add(gem);
+
+    animatedProps.push({ type: 'ring', ring: ring, gem: gem, phase: Math.random() * Math.PI * 2 });
+    return holder;
+  }
+
   /**
    * 接平面座標 (x, z) における球面の垂れ下がり量（負の値）を求める
    */
@@ -190,6 +222,9 @@
       g.add(sakura);
     });
 
+    // 校門の前にミニゲーム入口の光るマーカーを設置
+    g.add(createActionRing(0xffd43b, 0, 10.6));
+
     const basis = KenSphere.placeOnSphere(g, dir, 0, yaw || 0);
     scene.add(g);
 
@@ -198,6 +233,19 @@
     reg.addBoxCollider(schoolPos, basis.right, basis.forward, 6.7, 2.4, 9.5, 'school');
     reg.reserveSpot(dir, 12.2);
     reg.addLandmark('school', 'けんちゃん小学校', '🏫', dir, 16);
+
+    // 校門＆校庭周辺で小学校ミニゲームを遊べるように登録
+    const schoolEntryDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 7.5).normalize();
+    reg.addInteractable({
+      id: 'mg-school',
+      type: 'minigame',
+      gameId: 'school',
+      label: 'けんちゃん小学校',
+      buttonText: '🏫 さんすうチャレンジであそぶ！',
+      theme: 'school',
+      dir: schoolEntryDir,
+      radius: 9.5
+    });
   }
 
   /**
@@ -292,6 +340,9 @@
       g.add(flag);
     });
 
+    // 入口前にミニゲーム用マーカーを設置
+    g.add(createActionRing(0x38d9a9, 0, 2.2));
+
     const basis = KenSphere.placeOnSphere(g, dir, 0, yaw || 0);
     scene.add(g);
 
@@ -299,6 +350,18 @@
     reg.addBoxCollider(colPos, basis.right, basis.forward, 4.1, 2.5, 4.6, 'conbini');
     reg.reserveSpot(dir, 8.2);
     reg.addLandmark(id, label, '🏪', dir, 13);
+
+    const entryDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 2.2).normalize();
+    reg.addInteractable({
+      id: 'mg-' + id,
+      type: 'minigame',
+      gameId: 'conbini',
+      label: label,
+      buttonText: '🏪 レジうち名人に ちょうせん！',
+      theme: 'conbini',
+      dir: entryDir,
+      radius: 6.2
+    });
   }
 
   /**
@@ -419,6 +482,9 @@
     table.position.set(-4.0, 0.8 + paraDrop, 3.2);
     g.add(table);
 
+    // 入口前にミニゲーム用マーカーを設置
+    g.add(createActionRing(0xff6b6b, 0, 2.8));
+
     const basis = KenSphere.placeOnSphere(g, dir, 0, yaw || 0);
     scene.add(g);
 
@@ -426,6 +492,257 @@
     reg.addBoxCollider(colPos, basis.right, basis.forward, 4.5, 3.0, 5.8, 'famires');
     reg.reserveSpot(dir, 9.2);
     reg.addLandmark(id, label, '🍔', dir, 14);
+
+    const entryDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 2.8).normalize();
+    reg.addInteractable({
+      id: 'mg-' + id,
+      type: 'minigame',
+      gameId: 'famires',
+      label: label,
+      buttonText: '🍔 ファミレス おとどけ大作戦！',
+      theme: 'famires',
+      dir: entryDir,
+      radius: 6.8
+    });
+  }
+
+  /**
+   * 特別なランドマーク「🏠 けんちゃん家」（かわいい2階建て＋表札＋お庭＋赤いポスト）
+   */
+  function buildKenchanHouse(scene, lat, lon, yaw) {
+    const dir = KenSphere.latLonToDir(lat, lon);
+    const g = new THREE.Group();
+
+    // 明るいお庭タイルパッチ
+    const yardMat = new THREE.MeshStandardMaterial({
+      color: 0xd8f5a2,
+      roughness: 0.9,
+      polygonOffset: true,
+      polygonOffsetFactor: -2
+    });
+    g.add(createCurvedRectPatch(10.8, 9.6, yardMat, 0.07, 0, 1.0));
+
+    // 玄関へ続く石畳の小道
+    const pathMat = new THREE.MeshStandardMaterial({
+      color: 0xffe8cc,
+      roughness: 0.88,
+      polygonOffset: true,
+      polygonOffsetFactor: -3
+    });
+    g.add(createCurvedRectPatch(2.2, 4.2, pathMat, 0.09, 0, 2.6));
+
+    // 2階建てのおうち本体（あたたかいクリーム＋水色アクセント）
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xfff9db, roughness: 0.68 });
+    const blueWallMat = new THREE.MeshStandardMaterial({ color: 0xa5d8ff, roughness: 0.68 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.52 });
+    const winMat = new THREE.MeshStandardMaterial({ color: 0xd0ebff, roughness: 0.2 });
+    reg.registerNightEmissive(winMat, 0xffe066, 1.15);
+
+    const floor1 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.8, 4.8), wallMat);
+    floor1.position.set(0, 1.3, -1.2);
+    floor1.castShadow = true;
+    floor1.receiveShadow = true;
+    g.add(floor1);
+
+    const floor2 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.2, 4.2), blueWallMat);
+    floor2.position.set(-0.3, 3.7, -1.2);
+    floor2.castShadow = true;
+    g.add(floor2);
+
+    // ポップな赤い屋根
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.8, 2.3, 4), roofMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.0, 1.0, 0.82);
+    roof.position.set(-0.3, 5.9, -1.2);
+    roof.castShadow = true;
+    g.add(roof);
+
+    // 煙突
+    const chim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 1.4, 0.65),
+      new THREE.MeshStandardMaterial({ color: 0xffffff })
+    );
+    chim.position.set(1.5, 5.7, -1.7);
+    g.add(chim);
+
+    // 玄関ドア＆ひさし
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 1.9, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0xff922b, roughness: 0.5 })
+    );
+    door.position.set(0, 0.9, 1.22);
+    g.add(door);
+
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.25, 0.9), roofMat);
+    awning.position.set(0, 2.1, 1.55);
+    g.add(awning);
+
+    // 窓（1階・2階・側面）
+    [[-1.9, 1.5, 1.22], [1.9, 1.5, 1.22], [-1.5, 3.7, 0.92], [0.9, 3.7, 0.92]].forEach(([wx, wy, wz]) => {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.0, 0.12), winMat);
+      win.position.set(wx, wy, wz);
+      g.add(win);
+    });
+
+    // かわいい表札看板「🏠 けんちゃん家」
+    const signTex = KenTextures.createSignTexture({
+      width: 448,
+      height: 128,
+      bg: '#fff9db',
+      border: '#ff6b6b',
+      fg: '#2b2d42',
+      text: '🏠 けんちゃん家',
+      fontSize: 44
+    });
+    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 });
+    reg.registerNightEmissive(signMat, 0xfff3bf, 0.85);
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 0.16), signMat);
+    signBoard.position.set(0, 2.75, 1.45);
+    g.add(signBoard);
+
+    // お庭の赤いポスト＆白い柵＆かわいい花壇
+    const pDrop = sphereDrop(2.4, 3.8);
+    const postBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.45, 0.95, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0xfa5252 })
+    );
+    postBox.position.set(2.4, 0.55 + pDrop, 3.8);
+    g.add(postBox);
+
+    // 入口前の光る星マーカー
+    g.add(createActionRing(0xff922b, 0, 3.2));
+
+    const basis = KenSphere.placeOnSphere(g, dir, 0, yaw || 0);
+    scene.add(g);
+
+    const colPos = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, -1.2).normalize();
+    reg.addBoxCollider(colPos, basis.right, basis.forward, 3.5, 2.6, 6.8, 'kenchan-house');
+    reg.reserveSpot(dir, 8.6);
+    reg.addLandmark('kenchan-house', 'けんちゃん家', '🏠', dir, 13);
+
+    const entryDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 3.2).normalize();
+    reg.addInteractable({
+      id: 'mg-house',
+      type: 'minigame',
+      gameId: 'house',
+      label: 'けんちゃん家',
+      buttonText: '🏠 おかたづけゲームであそぶ！',
+      theme: 'house',
+      dir: entryDir,
+      radius: 6.4
+    });
+  }
+
+  /**
+   * 星を貫通する「🚀 けんとエレベーター塔」（北側 ⇄ 星の中心ひみつきち ⇄ 真裏の南側）
+   */
+  function buildElevatorTower(scene, id, label, sideKey, lat, lon, yaw) {
+    const dir = KenSphere.latLonToDir(lat, lon);
+    const g = new THREE.Group();
+
+    // 未来ポップな丸い乗り場ベース
+    const padMat = new THREE.MeshStandardMaterial({ color: 0xe7f5ff, roughness: 0.55 });
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.7, 0.45, 20), padMat);
+    pad.position.y = 0.15;
+    pad.receiveShadow = true;
+    g.add(pad);
+
+    // ガラス張りの貫通エレベーターチューブ
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x74c0fc,
+      transparent: true,
+      opacity: 0.46,
+      roughness: 0.15,
+      metalness: 0.3,
+      side: THREE.DoubleSide
+    });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 8.4, 18, 1, true), glassMat);
+    tube.position.y = 4.4;
+    g.add(tube);
+
+    // 4本の白いフレーム柱
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.25 });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 8.8, 8), frameMat);
+      col.position.set(Math.cos(a) * 1.82, 4.5, Math.sin(a) * 1.82);
+      col.castShadow = true;
+      g.add(col);
+    }
+
+    // 上部ドームキャップ＆光るアンテナビーコン
+    const capMat = new THREE.MeshStandardMaterial({
+      color: sideKey === 'north' ? 0x339af0 : 0x9775fa,
+      roughness: 0.35
+    });
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 1.1, 16), capMat);
+    cap.position.y = 9.0;
+    cap.castShadow = true;
+    g.add(cap);
+
+    const orbMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3bf,
+      emissive: 0x4dabf7,
+      emissiveIntensity: 1.2
+    });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), orbMat);
+    orb.position.y = 10.1;
+    g.add(orb);
+
+    // チューブの中で上下する光るエレベーターキャビン（ライブ演出！）
+    const cabinMat = new THREE.MeshStandardMaterial({
+      color: 0xffd43b,
+      emissive: 0xffd43b,
+      emissiveIntensity: 0.65,
+      roughness: 0.3
+    });
+    const cabin = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 1.6, 14), cabinMat);
+    cabin.position.y = 2.0;
+    g.add(cabin);
+    animatedProps.push({ type: 'elevator', cabin: cabin, orb: orb, phase: sideKey === 'north' ? 0 : Math.PI });
+
+    // 看板「🛗 ほしエレベーター」
+    const signTex = KenTextures.createSignTexture({
+      width: 512,
+      height: 140,
+      bg: sideKey === 'north' ? '#1c7ed6' : '#7048e8',
+      border: '#ffd43b',
+      fg: '#ffffff',
+      text: '🛗 ほしエレベーター',
+      subText: 'ひみつきち ＆ 星のうらがわ行き',
+      subFg: '#fff3bf',
+      fontSize: 38,
+      subFontSize: 22
+    });
+    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.3 });
+    reg.registerNightEmissive(signMat, 0xd0ebff, 0.95);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.05, 0.2), signMat);
+    sign.position.set(0, 4.1, 2.05);
+    g.add(sign);
+
+    // 入口前の青い光るマーカー
+    g.add(createActionRing(0x4dabf7, 0, 3.6));
+
+    const basis = KenSphere.placeOnSphere(g, dir, 0, yaw || 0);
+    scene.add(g);
+
+    reg.addCircleCollider(dir, 2.1, 10, 'elevator');
+    reg.reserveSpot(dir, 6.2);
+    reg.addLandmark(id, label, '🛗', dir, 12);
+
+    const entryDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 3.4).normalize();
+    reg.addInteractable({
+      id: 'el-' + sideKey,
+      type: 'elevator',
+      side: sideKey,
+      label: label,
+      buttonText: '🛗 エレベーターにのる（ひみつきち／うらがわへ）',
+      theme: 'elevator',
+      dir: entryDir,
+      radius: 6.5
+    });
+
+    return { dir: dir, entryDir: entryDir, forward: basis.forward };
   }
 
   /**
@@ -707,16 +1024,23 @@
   function buildAllBuildings(scene) {
     const group = new THREE.Group();
     const rand = KenSphere.createSeededRandom(77777);
+    animatedProps = [];
 
     // スタート地点（けんちゃん駅前広場）を建物が塞がないように予約
     reg.reserveSpot(KenSphere.latLonToDir(9, 0), 6.2);
 
     // 1. 主要ランドマークを厳選したベストロケーションに配置（駅や通りに向かって正面を向ける）
     buildSchool(group, 25, 176, 0.08);
+    buildKenchanHouse(group, 16, 344, -0.45);
     buildConbini(group, 'conbini-1', 'コンビニ けんマート', 14, 17, 0.55);
     buildConbini(group, 'conbini-2', 'けんマート みなみ店', -21, 198, Math.PI + 0.35);
     buildFamires(group, 'famires-1', 'ファミレス けんちゃんズ', -16, 344, Math.PI - 0.45);
     buildFamires(group, 'famires-2', 'けんちゃんズ きた店', 36, 65, -0.35);
+
+    // 星の北側と真裏（対蹠点！）を貫通するエレベーター塔を2基設置
+    const elevatorNorth = buildElevatorTower(group, 'elev-north', 'エレベーター（きた側）', 'north', 21, 3, 0.05);
+    const elevatorSouth = buildElevatorTower(group, 'elev-south', 'エレベーター（うらがわ）', 'south', -21, 183, Math.PI);
+
     buildPark(group, 'park-north', 'けんちゃん北公園', 56, 42);
     buildPark(group, 'park-south', 'けんちゃん南公園', -54, 146);
     buildStationPlazaProps(group);
@@ -824,8 +1148,28 @@
     }
 
     scene.add(group);
+
+    function update(dt, elapsed) {
+      for (let i = 0; i < animatedProps.length; i++) {
+        const p = animatedProps[i];
+        if (p.type === 'ring') {
+          p.ring.rotation.z = elapsed * 1.4 + p.phase;
+          p.gem.rotation.y = elapsed * 2.2 + p.phase;
+          p.gem.position.y = 0.85 + Math.sin(elapsed * 3.0 + p.phase) * 0.18;
+        } else if (p.type === 'elevator') {
+          p.cabin.position.y = 4.2 + Math.sin(elapsed * 1.1 + p.phase) * 2.6;
+          p.orb.scale.setScalar(1 + Math.sin(elapsed * 3.5 + p.phase) * 0.08);
+        }
+      }
+    }
+
     return {
       group,
+      update,
+      elevators: {
+        north: elevatorNorth,
+        south: elevatorSouth
+      },
       stats: { buildings: bldCount, houses: housePlaced, trees: treePlaced, lamps: lampPlaced }
     };
   }

@@ -371,13 +371,72 @@ body {
   to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
-/* 下部中央：総武線アクションボタン */
+/* 下部中央：総武線＆スポットアクションボタン群 */
 .hud-bottom-center {
   position: fixed;
   bottom: max(22px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-spot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 22px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  color: #ffffff;
+  font-family: var(--font-pop);
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  background: linear-gradient(180deg, #ff8787 0%, #fa5252 100%);
+  box-shadow: 0 5px 0 #c92a2a, 0 10px 22px rgba(0, 0, 0, 0.25);
+  animation: pulseBtn 1.6s ease-in-out infinite;
+}
+
+.btn-spot.theme-elevator {
+  background: linear-gradient(180deg, #74c0fc 0%, #228be6 100%);
+  box-shadow: 0 5px 0 #1864ab, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.btn-spot.theme-school {
+  background: linear-gradient(180deg, #4dabf7 0%, #1c7ed6 100%);
+  box-shadow: 0 5px 0 #1864ab, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.btn-spot.theme-house {
+  background: linear-gradient(180deg, #ffa94d 0%, #f76707 100%);
+  box-shadow: 0 5px 0 #d9480f, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.btn-spot.theme-conbini {
+  background: linear-gradient(180deg, #63e6be 0%, #12b886 100%);
+  box-shadow: 0 5px 0 #099268, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.btn-spot.theme-core {
+  background: linear-gradient(180deg, #b197fc 0%, #7950f2 100%);
+  box-shadow: 0 5px 0 #5f3dc4, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.btn-spot:active {
+  transform: translateY(3px) scale(0.98);
+}
+
+.btn-star-chip {
+  background: linear-gradient(180deg, #fff9db, #ffec99);
+  border-color: #ffd43b;
+  color: #8f4f00;
 }
 
 .btn-train {
@@ -753,4 +812,596 @@ body {
   .hud-bottom-center {
     bottom: max(16px, env(safe-area-inset-bottom));
   }
+}
+
+/* =========================================================
+   エレベーター選択＆地下貫通トンネル演出
+   ========================================================= */
+.elev-card {
+  border-color: #339af0;
+}
+
+.elev-desc {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #495057;
+}
+
+.elev-floors {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.elev-floor-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  font-family: var(--font-pop);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease;
+}
+
+.elev-floor-btn:active {
+  transform: scale(0.98);
+}
+
+.elev-floor-btn.floor-north { background: #e7f5ff; border-color: #74c0fc; color: #1864ab; }
+.elev-floor-btn.floor-core  { background: #f3f0ff; border-color: #b197fc; color: #5f3dc4; }
+.elev-floor-btn.floor-south { background: #fff4e6; border-color: #ffc078; color: #b35200; }
+
+.elev-floor-btn.current {
+  opacity: 0.65;
+}
+
+.ef-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.ef-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ef-info strong {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.ef-info small {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.ef-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.elev-ride-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, #1e3a8a 0%, #0b132b 75%);
+  overflow: hidden;
+}
+
+.elev-tunnel-lines {
+  position: absolute;
+  inset: -40%;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(116, 192, 252, 0.0) 0px,
+    rgba(116, 192, 252, 0.0) 26px,
+    rgba(116, 192, 252, 0.32) 28px,
+    rgba(255, 212, 59, 0.25) 31px
+  );
+  animation: tunnelSpeed 0.35s linear infinite;
+}
+
+@keyframes tunnelSpeed {
+  from { transform: translateY(0); }
+  to   { transform: translateY(62px); }
+}
+
+.elev-ride-box {
+  position: relative;
+  z-index: 2;
+  width: min(360px, 88vw);
+  padding: 26px 22px;
+  border-radius: 26px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 3px solid #74c0fc;
+  color: #ffffff;
+  text-align: center;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+}
+
+.elev-ride-icon {
+  font-size: 42px;
+  margin-bottom: 8px;
+  animation: bob 0.6s ease-in-out infinite;
+}
+
+.elev-ride-title {
+  font-size: 18px;
+  font-weight: 900;
+  margin-bottom: 6px;
+}
+
+.elev-ride-depth {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffd43b;
+  margin-bottom: 14px;
+}
+
+.elev-progress-track {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.elev-progress-bar {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4dabf7, #ffd43b, #38d9a9);
+}
+
+/* =========================================================
+   ご当地ミニゲーム共通＆各ゲームUI
+   ========================================================= */
+.mg-card {
+  width: min(500px, 95vw);
+  border-color: #ffd43b;
+}
+
+.mg-subtitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6c757d;
+  margin-top: 2px;
+}
+
+.mg-hud-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.mg-pill {
+  flex: 1;
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.pill-time  { background: #fff0f6; color: #c2255c; }
+.pill-score { background: #e7f5ff; color: #1864ab; }
+.pill-goal  { background: #fff9db; color: #a65c00; }
+
+.mg-stage {
+  min-height: 270px;
+}
+
+/* 1. 小学校：さんすう黒板 */
+.mg-blackboard {
+  padding: 20px 14px;
+  border-radius: 18px;
+  background: #1b4332;
+  border: 6px solid #c68b59;
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.mg-combo {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffe066;
+  margin-bottom: 6px;
+}
+
+.mg-question {
+  font-size: clamp(32px, 8vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.mg-choices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.mg-choice-btn {
+  padding: 16px 10px;
+  border: 3px solid #74c0fc;
+  border-radius: 18px;
+  background: #e7f5ff;
+  color: #1864ab;
+  font-family: var(--font-pop);
+  font-size: 26px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mg-choice-btn:active { transform: scale(0.95); }
+.mg-choice-btn.wrong { background: #ffe3e3; border-color: #ff8787; color: #c92a2a; }
+
+/* 2. ファミレス：おとどけ大作戦 */
+.mg-customer-box {
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff4e6;
+  border: 2px solid #ffc078;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.mg-cust-face {
+  font-size: 15px;
+  font-weight: 900;
+  color: #b35200;
+  margin-bottom: 8px;
+}
+
+.mg-order-bubble {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.mg-ord-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #ffa94d;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.mg-tray-box {
+  padding: 10px;
+  border-radius: 16px;
+  background: #f1f3f5;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.mg-tray-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #495057;
+  margin-bottom: 6px;
+}
+
+.mg-tray-items {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.mg-tray-slot {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2px dashed #adb5bd;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+}
+
+.mg-tray-slot.filled {
+  border-style: solid;
+  border-color: #20c997;
+  background: #e6fcf5;
+}
+
+.mg-kitchen-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.mg-menu-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 4px;
+  border: 2px solid #ffa8a8;
+  border-radius: 14px;
+  background: #fff5f5;
+  font-family: var(--font-pop);
+  font-size: 11px;
+  font-weight: 900;
+  color: #c92a2a;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mg-menu-btn .em { font-size: 24px; }
+.mg-menu-btn:active { transform: scale(0.93); }
+
+/* 3. けんちゃん家：おかたづけ3×3グリッド */
+.mg-house-msg,
+.mg-belt-msg,
+.mg-core-msg {
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #495057;
+  margin-bottom: 10px;
+  min-height: 20px;
+}
+
+.mg-room-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.mg-room-cell {
+  height: 76px;
+  border-radius: 16px;
+  border: 3px solid #ffe8cc;
+  background: #fff9db;
+  font-size: 36px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease;
+}
+
+.mg-room-cell.active.good { background: #e7f5ff; border-color: #4dabf7; }
+.mg-room-cell.active.gold { background: #fff3bf; border-color: #fab005; transform: scale(1.04); }
+.mg-room-cell.active.bad  { background: #ffe3e3; border-color: #ff6b6b; }
+
+/* 4. コンビニ：ベルトコンベア＆レジスキャン */
+.mg-belt {
+  position: relative;
+  height: 110px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #334155, #1e293b);
+  border: 4px solid #cbd5e1;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.mg-scan-zone {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  bottom: 8px;
+  width: 78px;
+  transform: translateX(-50%);
+  border: 4px solid #ff6b6b;
+  border-radius: 14px;
+  background: rgba(255, 107, 107, 0.22);
+  box-shadow: 0 0 18px rgba(255, 107, 107, 0.45);
+}
+
+.mg-belt-item {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 42px;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.mg-belt-item.scanned {
+  opacity: 0.22;
+  transform: translate(-50%, -85%) scale(1.25);
+}
+
+.mg-scan-btn {
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #38d9a9, #12b886);
+  color: #ffffff;
+  font-family: var(--font-pop);
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow: 0 5px 0 #099268;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mg-scan-btn:active { transform: translateY(3px); }
+
+/* 5. ひみつきち：スター防衛フィールド */
+.mg-space-field {
+  position: relative;
+  height: 250px;
+  border-radius: 20px;
+  background: radial-gradient(circle at center, #1e293b, #090d1f);
+  border: 3px solid #7950f2;
+  overflow: hidden;
+}
+
+.mg-mini-planet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 50px;
+  pointer-events: none;
+}
+
+.mg-space-obj {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 54px;
+  height: 54px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 30px;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mg-space-obj.meteor { background: rgba(250, 82, 82, 0.28); }
+.mg-space-obj.gold   { background: rgba(255, 212, 59, 0.34); }
+
+/* ミニゲーム リザルト画面 */
+.mg-result {
+  text-align: center;
+  padding: 14px 6px;
+}
+
+.mg-res-icon { font-size: 40px; margin-bottom: 6px; }
+.mg-res-title { font-size: 20px; font-weight: 900; color: var(--c-ink); margin-bottom: 8px; }
+.mg-res-score { font-size: 44px; font-weight: 900; color: #1c7ed6; line-height: 1.1; }
+.mg-res-score span { font-size: 20px; }
+.mg-res-meta {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 18px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #495057;
+}
+.mg-badge-new {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffd43b;
+  color: #5c3c00;
+}
+.mg-res-btns {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.mg-btn-retry,
+.mg-btn-done {
+  flex: 1;
+  padding: 13px 10px;
+  border: none;
+  border-radius: 16px;
+  font-family: var(--font-pop);
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mg-btn-retry { background: #ffd43b; color: #4a3200; box-shadow: 0 4px 0 #e67700; }
+.mg-btn-done  { background: #4dabf7; color: #ffffff; box-shadow: 0 4px 0 #1864ab; }
+
+/* =========================================================
+   スポット＆スター手帳モーダル
+   ========================================================= */
+.map-card {
+  border-color: #ffd43b;
+}
+
+.map-star-summary {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff9db, #ffec99);
+  color: #7c4700;
+  font-size: 15px;
+  font-weight: 900;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.map-section-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #1c7ed6;
+  margin: 10px 0 6px;
+}
+
+.map-games-list {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.map-game-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: #f8f9fa;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.map-game-row.cleared {
+  background: #ebfbee;
+  color: #2b8a3e;
+}
+
+.map-spots-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.map-spot-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 2px solid #dee2e6;
+  border-radius: 13px;
+  background: #ffffff;
+  font-family: var(--font-pop);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--c-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-spot-btn.selected {
+  border-color: #339af0;
+  background: #e7f5ff;
+  color: #1864ab;
+}
+
+.map-spot-dist {
+  font-size: 11px;
+  color: #868e96;
+  flex-shrink: 0;
 }

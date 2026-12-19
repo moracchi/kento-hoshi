@@ -1,5 +1,5 @@
 /* =========================================================
-   けんと星 - メインエントリー・シーン・時間切替・カメラ・入力統合
+   けんと星 - メインエントリー・シーン・エレベーター・秘密基地・ミニゲーム統合
    ========================================================= */
 
 (function () {
@@ -40,6 +40,9 @@
   const compassArrow = document.getElementById('compassArrow');
   const compassTarget = document.getElementById('compassTarget');
 
+  const btnMap = document.getElementById('btnMap');
+  const starCountLabel = document.getElementById('starCountLabel');
+
   const btnTime = document.getElementById('btnTime');
   const timeIconEl = document.getElementById('timeIcon');
   const timeLabelEl = document.getElementById('timeLabel');
@@ -59,6 +62,8 @@
   const announceBanner = document.getElementById('announceBanner');
   const announceText = document.getElementById('announceText');
 
+  const btnSpotAction = document.getElementById('btnSpotAction');
+  const spotActionText = document.getElementById('spotActionText');
   const btnTrainAction = document.getElementById('btnTrainAction');
   const trainActionText = document.getElementById('trainActionText');
 
@@ -66,6 +71,27 @@
   const joystickKnob = document.getElementById('joystickKnob');
   const btnJump = document.getElementById('btnJump');
   const btnDash = document.getElementById('btnDash');
+
+  // エレベーター関連モーダル
+  const elevatorModal = document.getElementById('elevatorModal');
+  const btnCloseElev = document.getElementById('btnCloseElev');
+  const elevCurrentText = document.getElementById('elevCurrentText');
+  const tagNorth = document.getElementById('tagNorth');
+  const tagCore = document.getElementById('tagCore');
+  const tagSouth = document.getElementById('tagSouth');
+  const elevFloorBtns = document.querySelectorAll('.elev-floor-btn');
+
+  const elevatorRideOverlay = document.getElementById('elevatorRideOverlay');
+  const elevRideTitle = document.getElementById('elevRideTitle');
+  const elevRideDepth = document.getElementById('elevRideDepth');
+  const elevProgressBar = document.getElementById('elevProgressBar');
+
+  // スポット＆スター手帳モーダル
+  const mapModal = document.getElementById('mapModal');
+  const btnCloseMap = document.getElementById('btnCloseMap');
+  const mapStarSummary = document.getElementById('mapStarSummary');
+  const mapGamesList = document.getElementById('mapGamesList');
+  const mapSpotsList = document.getElementById('mapSpotsList');
 
   /* ---------- レンダラー＆シーン構築 ---------- */
   const renderer = new THREE.WebGLRenderer({
@@ -85,14 +111,17 @@
 
   const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 420);
 
-  /* ---------- ライティング・太陽・月・星空 ---------- */
+  // 地上ワールド一式をまとめるグループ（秘密基地入場時に切り替え）
+  const surfaceGroup = new THREE.Group();
+  scene.add(surfaceGroup);
+
+  /* ---------- 地上ライティング・太陽・月・星空 ---------- */
   const hemiLight = new THREE.HemisphereLight(0xd0ebff, 0x74b816, 0.85);
-  scene.add(hemiLight);
+  surfaceGroup.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0xfff9e6, 1.15);
   sunLight.position.set(110, 95, 70);
   sunLight.castShadow = true;
-  // iPhone / iPad ではフレームレートと省電力を両立するためシャドウ解像度を最適化
   const shadowSize = isTouchDevice ? 1024 : 2048;
   sunLight.shadow.mapSize.set(shadowSize, shadowSize);
   sunLight.shadow.camera.near = 20;
@@ -103,29 +132,26 @@
   sunLight.shadow.camera.top = shadowExtent;
   sunLight.shadow.camera.bottom = -shadowExtent;
   sunLight.shadow.bias = -0.0008;
-  scene.add(sunLight);
+  surfaceGroup.add(sunLight);
 
-  // 星の裏側もポップに見える柔らかいフィルライト
   const fillLight = new THREE.DirectionalLight(0xa5d8ff, 0.42);
   fillLight.position.set(-90, -70, -80);
-  scene.add(fillLight);
+  surfaceGroup.add(fillLight);
 
-  // 太陽と月の3Dオブジェ（空に浮かぶかわいい飾り）
   const sunMesh = new THREE.Mesh(
     new THREE.SphereGeometry(8.5, 16, 16),
     new THREE.MeshBasicMaterial({ color: 0xffe066 })
   );
   sunMesh.position.set(145, 115, 95);
-  scene.add(sunMesh);
+  surfaceGroup.add(sunMesh);
 
   const moonMesh = new THREE.Mesh(
     new THREE.SphereGeometry(6.8, 16, 16),
     new THREE.MeshBasicMaterial({ color: 0xfff3bf })
   );
   moonMesh.position.set(-140, 105, -90);
-  scene.add(moonMesh);
+  surfaceGroup.add(moonMesh);
 
-  // 夜空に輝く星パーティクル（800個）
   const starGeo = new THREE.BufferGeometry();
   const starPositions = [];
   const starRand = KenSphere.createSeededRandom(314159);
@@ -145,17 +171,30 @@
     depthWrite: false
   });
   const starField = new THREE.Points(starGeo, starMat);
-  scene.add(starField);
+  surfaceGroup.add(starField);
 
-  /* ---------- ワールド構築 ---------- */
+  /* ---------- 地上ワールド＆星の中心ひみつきち構築 ---------- */
   KenSphere.WorldRegistry.reset();
-  KenInfra.buildPlanetBody(scene);
-  const clouds = KenInfra.buildClouds(scene);
-  const sobuLine = KenInfra.buildSobuLine(scene);
-  const highway = KenInfra.buildSoundproofHighway(scene);
-  KenBuildings.buildAllBuildings(scene);
+  KenInfra.buildPlanetBody(surfaceGroup);
+  const clouds = KenInfra.buildClouds(surfaceGroup);
+  const sobuLine = KenInfra.buildSobuLine(surfaceGroup);
+  const highway = KenInfra.buildSoundproofHighway(surfaceGroup);
+  const buildings = KenBuildings.buildAllBuildings(surfaceGroup);
 
+  const secretBase = KenSecretBase.buildSecretBase(scene);
   const player = new KenPlayer.SpherePlayer(scene);
+
+  /* ---------- ミニゲーム管理＆スター進捗同期 ---------- */
+  const miniGames = new KenMiniGames.MiniGameManager();
+
+  function syncStarUI(stats) {
+    if (starCountLabel) {
+      starCountLabel.textContent = stats.clearedCount + '/' + stats.total;
+    }
+    secretBase.refreshBoard(stats);
+  }
+  miniGames.onProgressChange = syncStarUI;
+  syncStarUI(miniGames.getStats());
 
   /* ---------- 昼・夕方・夜のプリセット ---------- */
   const TIME_MODES = [
@@ -225,6 +264,13 @@
   let currentNightGlow = 0;
 
   function applyTimeVisuals(dt, instant) {
+    // 秘密基地に滞在中は専用宇宙空間背景を維持
+    if (player.worldMode === 'secret-base') {
+      scene.background.setHex(0x090d1f);
+      scene.fog.density = 0;
+      return;
+    }
+
     const t = TIME_MODES[timeIndex];
     const k = instant ? 1 : Math.min(1, dt * 3.2);
 
@@ -253,7 +299,6 @@
     moonMesh.scale.setScalar(Math.max(0.001, mSc));
     moonMesh.visible = mSc > 0.05;
 
-    // 建物窓・街灯・看板・電車の夜間発光を一斉更新
     currentNightGlow = THREE.MathUtils.lerp(currentNightGlow, t.nightGlow, k);
     const list = KenSphere.WorldRegistry.nightEmissives;
     for (let i = 0; i < list.length; i++) {
@@ -266,6 +311,12 @@
 
   function cycleTimeMode() {
     KenAudio.unlock();
+    if (player.worldMode === 'secret-base') {
+      const themeName = secretBase.cycleTheme();
+      KenAudio.playTimeShift();
+      showAnnounce('💡 ひみつきち照明：' + themeName);
+      return;
+    }
     KenAudio.playTimeShift();
     timeIndex = (timeIndex + 1) % TIME_MODES.length;
     const t = TIME_MODES[timeIndex];
@@ -306,15 +357,14 @@
   function showAnnounce(text) {
     announceText.textContent = text;
     announceBanner.classList.remove('hidden');
-    announceTimer = 2.6;
+    announceTimer = 2.8;
   }
 
-  /* ---------- 方角コンパス（ランドマーク巡回ナビ） ---------- */
+  /* ---------- 方角コンパス＆スポット手帳 ---------- */
   const navTargets = KenSphere.WorldRegistry.landmarks.slice();
   let navIndex = 0;
-  // 最初は「けんちゃん小学校」を案内先にしておく
-  const schoolIdx = navTargets.findIndex((l) => l.id === 'school');
-  if (schoolIdx >= 0) navIndex = schoolIdx;
+  const houseIdx = navTargets.findIndex((l) => l.id === 'kenchan-house');
+  if (houseIdx >= 0) navIndex = houseIdx;
 
   compassBar.addEventListener('click', () => {
     KenAudio.unlock();
@@ -323,6 +373,184 @@
     navIndex = (navIndex + 1) % navTargets.length;
   });
 
+  function openMapModal() {
+    KenAudio.unlock();
+    KenAudio.playClick();
+    const stats = miniGames.getStats();
+    mapStarSummary.textContent = '⭐ あつめたスター：' + stats.clearedCount + ' / ' + stats.total;
+
+    // ミニゲーム成績一覧
+    const gameMeta = KenMiniGames.GAME_META;
+    mapGamesList.innerHTML = '';
+    Object.keys(gameMeta).forEach((gid) => {
+      const m = gameMeta[gid];
+      const rec = stats.games[gid] || { best: 0, cleared: false };
+      const row = document.createElement('div');
+      row.className = 'map-game-row' + (rec.cleared ? ' cleared' : '');
+      row.innerHTML =
+        '<span>' + m.title + '</span>' +
+        '<span>' + (rec.cleared ? '⭐ ' : '☆ ') + 'ベスト ' + rec.best + m.unit + '</span>';
+      mapGamesList.appendChild(row);
+    });
+
+    // スポット一覧（タップで方角ガイドに設定）
+    mapSpotsList.innerHTML = '';
+    navTargets.forEach((lm, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'map-spot-btn' + (idx === navIndex ? ' selected' : '');
+      const distText = player.worldMode === 'secret-base'
+        ? '地上'
+        : Math.round(KenSphere.arcDistance(player.up, lm.dir)) + 'm';
+      btn.innerHTML =
+        '<span>' + lm.icon + ' ' + lm.name + '</span>' +
+        '<span class="map-spot-dist">' + distText + '</span>';
+      btn.addEventListener('click', () => {
+        KenAudio.playClick();
+        navIndex = idx;
+        mapModal.classList.add('hidden');
+        showAnnounce('🧭 ガイドを「' + lm.name + '」に セットしたよ！');
+      });
+      mapSpotsList.appendChild(btn);
+    });
+
+    mapModal.classList.remove('hidden');
+  }
+
+  btnMap.addEventListener('click', openMapModal);
+  btnCloseMap.addEventListener('click', () => mapModal.classList.add('hidden'));
+  mapModal.addEventListener('click', (e) => {
+    if (e.target === mapModal) mapModal.classList.add('hidden');
+  });
+
+  /* ---------- エレベーター行き先選択＆貫通移動演出 ---------- */
+  let currentElevatorOrigin = 'north';
+  let isElevatorTraveling = false;
+
+  function openElevatorModal(originSide) {
+    KenAudio.unlock();
+    KenAudio.playClick();
+    currentElevatorOrigin = originSide;
+
+    tagNorth.textContent = originSide === 'north' ? 'いまここ' : '地上';
+    tagCore.textContent = originSide === 'core' ? 'いまここ' : '地下 58m';
+    tagSouth.textContent = originSide === 'south' ? 'いまここ' : '星のうらがわ';
+
+    elevFloorBtns.forEach((btn) => {
+      btn.classList.toggle('current', btn.dataset.dest === originSide);
+    });
+    elevCurrentText.textContent =
+      originSide === 'core'
+        ? 'いまは「ひみつきち」にいるよ！どちらの地上に出る？'
+        : 'どこへ いく？ けんと星を まっすぐ貫通するよ！';
+
+    elevatorModal.classList.remove('hidden');
+  }
+
+  function travelByElevator(dest) {
+    if (isElevatorTraveling) return;
+    if (dest === currentElevatorOrigin) {
+      elevatorModal.classList.add('hidden');
+      showAnnounce('🛗 いま そのフロアにいるよ！');
+      return;
+    }
+
+    isElevatorTraveling = true;
+    elevatorModal.classList.add('hidden');
+    elevatorRideOverlay.classList.remove('hidden');
+    KenAudio.playElevatorMove();
+
+    const titles = {
+      north: '🌍 きた側（けんちゃん駅エリア）へ じょうしょう中…',
+      core: '✨ ほしの中心「ひみつきち」へ かこう中…',
+      south: '🌏 ほしのうらがわ（小学校エリア）へ 貫通中…'
+    };
+    elevRideTitle.textContent = titles[dest] || 'いどうちゅう…';
+
+    const startMs = performance.now();
+    const durationMs = 1250;
+    const fromSide = currentElevatorOrigin;
+
+    function animRide(now) {
+      const p = Math.min(1, (now - startMs) / durationMs);
+      elevProgressBar.style.width = (p * 100).toFixed(1) + '%';
+
+      // 移動ルートに応じたリアルな深度表示
+      let depthMsg = '';
+      if (fromSide !== 'core' && dest === 'core') {
+        const d = Math.round(p * 58);
+        depthMsg = '地下 ' + d + 'm（ほしの中心まで あと ' + (58 - d) + 'm）';
+      } else if (fromSide === 'core' && dest !== 'core') {
+        const d = Math.round((1 - p) * 58);
+        depthMsg = '地下 ' + d + 'm → 地上へぐんぐん上昇！';
+      } else {
+        // 地上から星の真裏へ貫通！
+        if (p < 0.5) {
+          const d = Math.round((p * 2) * 58);
+          depthMsg = '地下 ' + d + 'm（ほしの中心を通過中！）';
+        } else {
+          const d = Math.round((1 - (p - 0.5) * 2) * 58);
+          depthMsg = 'ほしの中心突破！ うらがわ地上まで ' + d + 'm';
+        }
+      }
+      elevRideDepth.textContent = depthMsg;
+
+      if (p < 1) {
+        requestAnimationFrame(animRide);
+        return;
+      }
+
+      // 到着処理
+      if (dest === 'core') {
+        surfaceGroup.visible = false;
+        secretBase.setActive(true);
+        secretBase.refreshBoard(miniGames.getStats());
+        player.enterSecretBase(secretBase.FLOOR_Y);
+        showAnnounce('✨ けんと星の中心「ひみつきち」へ とうちゃく！');
+      } else {
+        secretBase.setActive(false);
+        surfaceGroup.visible = true;
+        const targetElev = dest === 'north' ? buildings.elevators.north : buildings.elevators.south;
+        player.teleportToPlanet(targetElev.entryDir, targetElev.forward);
+        applyTimeVisuals(1, true);
+        showAnnounce(
+          dest === 'north'
+            ? '🌍 きた側（けんちゃん駅エリア）に とうちゃく！'
+            : '🌏 ほしのうらがわ（小学校エリア）に とうちゃく！'
+        );
+      }
+
+      camInitialized = false;
+      KenAudio.playElevatorDing();
+      elevatorRideOverlay.classList.add('hidden');
+      isElevatorTraveling = false;
+    }
+
+    requestAnimationFrame(animRide);
+  }
+
+  elevFloorBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      KenAudio.unlock();
+      travelByElevator(btn.dataset.dest);
+    });
+  });
+  btnCloseElev.addEventListener('click', () => elevatorModal.classList.add('hidden'));
+  elevatorModal.addEventListener('click', (e) => {
+    if (e.target === elevatorModal) elevatorModal.classList.add('hidden');
+  });
+
+  /* ---------- UIモーダルが開いているか判定 ---------- */
+  function isInputLocked() {
+    return (
+      !gameStarted ||
+      isElevatorTraveling ||
+      miniGames.active ||
+      !elevatorModal.classList.contains('hidden') ||
+      !mapModal.classList.contains('hidden') ||
+      !helpModal.classList.contains('hidden')
+    );
+  }
+
   /* ---------- 入力状態（PCキーボード＋タッチ/マウス＋ジョイスティック） ---------- */
   let gameStarted = false;
   const keys = {};
@@ -330,25 +558,39 @@
   const joyState = { active: false, pointerId: null, x: 0, y: 0 };
   const dragState = { active: false, pointerId: null, lastX: 0, lastY: 0, velYaw: 0, velPitch: 0 };
 
-  // キーボード
   window.addEventListener('keydown', (e) => {
     if (!gameStarted) {
       if (e.code === 'Enter' || e.code === 'Space') startGame();
       return;
     }
+    if (e.code === 'Escape') {
+      helpModal.classList.add('hidden');
+      elevatorModal.classList.add('hidden');
+      mapModal.classList.add('hidden');
+      if (miniGames.active) miniGames.close();
+      return;
+    }
+    if (isInputLocked()) return;
+
     keys[e.code] = true;
     if (e.code === 'Space') {
       e.preventDefault();
       KenAudio.unlock();
       player.jump();
     } else if (e.code === 'KeyE') {
-      handleTrainAction();
+      if (nearestSpotCache) {
+        triggerSpotAction();
+      } else {
+        handleTrainAction();
+      }
+    } else if (e.code === 'KeyF') {
+      triggerSpotAction();
     } else if (e.code === 'KeyC') {
       cycleCameraMode();
     } else if (e.code === 'KeyT') {
       cycleTimeMode();
-    } else if (e.code === 'Escape') {
-      helpModal.classList.add('hidden');
+    } else if (e.code === 'KeyM') {
+      openMapModal();
     }
   });
 
@@ -356,9 +598,9 @@
     keys[e.code] = false;
   });
 
-  // キャンバス上のドラッグ・スワイプによるカメラ回転（ポインターID分離でマルチタッチ完全対応！）
+  // キャンバス上のドラッグ・スワイプによるカメラ回転
   canvas.addEventListener('pointerdown', (e) => {
-    if (!gameStarted) return;
+    if (isInputLocked()) return;
     e.preventDefault();
     KenAudio.unlock();
     if (dragState.active) return;
@@ -388,7 +630,6 @@
     const dPitch = dy * pitchSens * (mode === 'first' ? -1 : 1);
     player.rotateCameraYaw(dYaw);
     player.rotateCameraPitch(dPitch, mode === 'first');
-    // タッチスワイプの気持ちよい慣性を記録
     dragState.velYaw = dYaw;
     dragState.velPitch = dPitch;
   });
@@ -404,7 +645,7 @@
   window.addEventListener('pointerup', endCanvasDrag);
   window.addEventListener('pointercancel', endCanvasDrag);
 
-  // 仮想ジョイスティック（左手で移動しながら右手でカメラ操作可能！）
+  // 仮想ジョイスティック
   function updateJoystickFromPointer(clientX, clientY) {
     const rect = joystickArea.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
@@ -418,11 +659,12 @@
       dy = (dy / dist) * maxR;
     }
     joyState.x = dx / maxR;
-    joyState.y = -dy / maxR; // 上が前進 (+1)
+    joyState.y = -dy / maxR;
     joystickKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)';
   }
 
   joystickArea.addEventListener('pointerdown', (e) => {
+    if (isInputLocked()) return;
     e.preventDefault();
     e.stopPropagation();
     KenAudio.unlock();
@@ -459,8 +701,9 @@
     endCanvasDrag({});
   });
 
-  // ジャンプ＆ダッシュボタン（ダブルタップズーム防止付き）
+  // ジャンプ＆ダッシュボタン
   btnJump.addEventListener('pointerdown', (e) => {
+    if (isInputLocked()) return;
     e.preventDefault();
     e.stopPropagation();
     KenAudio.unlock();
@@ -468,6 +711,7 @@
   });
 
   btnDash.addEventListener('pointerdown', (e) => {
+    if (isInputLocked()) return;
     e.preventDefault();
     e.stopPropagation();
     KenAudio.unlock();
@@ -497,10 +741,12 @@
     if (e.target === helpModal) helpModal.classList.add('hidden');
   });
 
-  /* ---------- 総武線の乗車・降車ハンドリング ---------- */
+  /* ---------- 総武線＆スポットアクションハンドリング ---------- */
   let nearestTrainCache = { train: null, distance: Infinity };
+  let nearestSpotCache = null;
 
   function handleTrainAction() {
+    if (player.worldMode !== 'planet') return;
     KenAudio.unlock();
     if (player.ridingTrain) {
       player.exitTrain(sobuLine.railCircle);
@@ -514,6 +760,25 @@
   }
   btnTrainAction.addEventListener('click', handleTrainAction);
 
+  function triggerSpotAction() {
+    if (!nearestSpotCache || player.ridingTrain) return;
+    KenAudio.unlock();
+    const sp = nearestSpotCache;
+    if (sp.type === 'minigame') {
+      KenAudio.playClick();
+      resetJoystick({});
+      miniGames.open(sp.gameId);
+    } else if (sp.type === 'elevator') {
+      resetJoystick({});
+      openElevatorModal(sp.side);
+    } else if (sp.type === 'base-theme') {
+      KenAudio.playTimeShift();
+      const name = secretBase.cycleTheme();
+      showAnnounce('💡 ひみつきち照明：' + name);
+    }
+  }
+  btnSpotAction.addEventListener('click', triggerSpotAction);
+
   /* ---------- スタート処理 ---------- */
   function startGame() {
     if (gameStarted) return;
@@ -526,7 +791,7 @@
   }
   btnStart.addEventListener('click', startGame);
 
-  /* ---------- ウィンドウリサイズ・画面回転対応（iPhone / iPad対応） ---------- */
+  /* ---------- ウィンドウリサイズ・画面回転対応 ---------- */
   function handleViewportResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -539,13 +804,32 @@
     setTimeout(handleViewportResize, 120);
   });
 
-  /* ---------- HUD更新（現在地・方角ガイド・電車ボタン） ---------- */
+  /* ---------- HUD更新（現在地・方角ガイド・電車＆スポットボタン） ---------- */
   function updateHUD() {
-    // 1. 現在地エリア判定
+    const keySuffix = isTouchDevice ? '' : '（E）';
+
+    // 秘密基地モードの HUD
+    if (player.worldMode === 'secret-base') {
+      areaIconEl.textContent = '✨';
+      areaNameEl.textContent = 'けんと星 ひみつきち';
+      compassTarget.textContent = '🛗 エレベーターで 地上へ戻れるよ';
+      compassArrow.style.transform = 'rotate(0deg)';
+      btnTrainAction.classList.add('hidden');
+
+      nearestSpotCache = secretBase.findNearestSpot(player.basePos.x, player.basePos.z);
+      if (nearestSpotCache) {
+        btnSpotAction.className = 'btn-spot theme-' + (nearestSpotCache.theme || 'core');
+        spotActionText.textContent = nearestSpotCache.buttonText;
+      } else {
+        btnSpotAction.classList.add('hidden');
+      }
+      return;
+    }
+
+    // 1. 地上の現在地エリア判定
     if (player.ridingTrain) {
       areaIconEl.textContent = '🚃';
       areaNameEl.textContent = '総武線 じょうしゃちゅう！';
-      // 駅到着アナウンス
       const tr = player.ridingTrain;
       if (tr.justStoppedAt && tr.justStoppedAt !== player.lastAnnouncedStation) {
         player.lastAnnouncedStation = tr.justStoppedAt;
@@ -578,9 +862,28 @@
       }
     }
 
-    // 2. 総武線乗降ボタンの表示更新（タッチ端末ではキーボード表記をすっきり省略）
+    // 2. 近くのスポット（ミニゲーム・エレベーター）判定
+    nearestSpotCache = null;
+    if (!player.ridingTrain) {
+      const spots = KenSphere.WorldRegistry.interactables;
+      let bestD = Infinity;
+      for (let i = 0; i < spots.length; i++) {
+        const d = KenSphere.arcDistance(player.up, spots[i].dir);
+        if (d < spots[i].radius && d < bestD) {
+          bestD = d;
+          nearestSpotCache = spots[i];
+        }
+      }
+    }
+    if (nearestSpotCache) {
+      btnSpotAction.className = 'btn-spot theme-' + (nearestSpotCache.theme || 'game');
+      spotActionText.textContent = nearestSpotCache.buttonText;
+    } else {
+      btnSpotAction.classList.add('hidden');
+    }
+
+    // 3. 総武線乗降ボタンの表示更新
     nearestTrainCache = sobuLine.findNearestTrain(player.up);
-    const keySuffix = isTouchDevice ? '' : '（E）';
     if (player.ridingTrain) {
       btnTrainAction.classList.remove('hidden');
       btnTrainAction.classList.add('riding');
@@ -592,13 +895,12 @@
       btnTrainAction.classList.add('hidden');
     }
 
-    // 3. 方角コンパスガイド更新
+    // 4. 方角コンパスガイド更新
     if (navTargets.length > 0) {
       const target = navTargets[navIndex];
       const dist = Math.round(KenSphere.arcDistance(player.up, target.dir));
       compassTarget.textContent = target.icon + ' ' + target.name + 'まで ' + dist + 'm';
 
-      // プレイヤーのカメラ前方向を基準にした方角角を計算
       const toTarget = target.dir.clone().addScaledVector(player.up, -target.dir.dot(player.up));
       if (toTarget.lengthSq() > 1e-6) {
         toTarget.normalize();
@@ -614,7 +916,6 @@
   /* ---------- カメラ更新 ---------- */
   function updateCamera(dt, elapsed) {
     if (!gameStarted) {
-      // タイトル画面：けんと星全体を斜め上からゆっくり周回して見せる！
       const a = elapsed * 0.16;
       const dist = R * 2.45;
       camera.position.set(
@@ -633,9 +934,34 @@
     let desiredTarget = new THREE.Vector3();
     let desiredUp = player.up.clone();
 
-    if (mode === 'first') {
+    if (player.worldMode === 'secret-base') {
+      // 秘密基地内部専用カメラ（ドームの壁を突き抜けないよう安全クランプ）
+      if (mode === 'first') {
+        desiredPos.copy(pPos).add(new THREE.Vector3(0, 1.55, 0));
+        const lookDir = player.camForward.clone().multiplyScalar(Math.cos(player.camPitch))
+          .addScaledVector(player.up, Math.sin(player.camPitch)).normalize();
+        desiredTarget.copy(desiredPos).addScaledVector(lookDir, 8);
+      } else if (mode === 'space') {
+        // 秘密基地全体を見渡すドーム天井ビュー
+        desiredPos.set(player.basePos.x * 0.4, 5.8, player.basePos.z * 0.4 + 6.5);
+        desiredTarget.set(0, secretBase.FLOOR_Y + 1.4, 0);
+      } else {
+        const dist = 6.2;
+        const pitch = THREE.MathUtils.clamp(player.camPitch, 0.12, 0.72);
+        desiredPos.copy(pPos)
+          .addScaledVector(player.camForward, -Math.cos(pitch) * dist)
+          .add(new THREE.Vector3(0, Math.sin(pitch) * dist + 1.6, 0));
+        // 秘密基地ドーム内（半径12.8以内）に収める
+        const rLen = Math.hypot(desiredPos.x, desiredPos.z);
+        if (rLen > 12.2) {
+          desiredPos.x = (desiredPos.x / rLen) * 12.2;
+          desiredPos.z = (desiredPos.z / rLen) * 12.2;
+        }
+        desiredTarget.copy(pPos).add(new THREE.Vector3(0, 1.4, 0)).addScaledVector(player.camForward, 1.6);
+      }
+      desiredUp.set(0, 1, 0);
+    } else if (mode === 'first') {
       if (player.ridingTrain) {
-        // 総武線の先頭運転席からの前面展望！！
         const headCar = player.ridingTrain.cars[0];
         const carFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(headCar.quaternion).normalize();
         const carUp = headCar.position.clone().normalize();
@@ -647,7 +973,6 @@
           .addScaledVector(carUp, -1.2);
         desiredUp.copy(carUp);
       } else {
-        // キャラクターの目線視点
         desiredPos.copy(pPos).addScaledVector(player.up, 1.58);
         const lookDir = player.camForward.clone().multiplyScalar(Math.cos(player.camPitch))
           .addScaledVector(player.up, Math.sin(player.camPitch))
@@ -655,14 +980,12 @@
         desiredTarget.copy(desiredPos).addScaledVector(lookDir, 10.0);
       }
     } else if (mode === 'space') {
-      // 宇宙からの俯瞰視点：丸い星全体とキャラ＆電車＆高速道路が一望！
       const backDist = R * 0.55;
       const upDist = R * 1.38;
       desiredPos.copy(player.up).multiplyScalar(R + upDist)
         .addScaledVector(player.camForward, -backDist);
       desiredTarget.copy(player.up).multiplyScalar(R * 0.52);
     } else {
-      // 三人称視点（マリオギャラクシー風の気持ちよい斜め後ろ追従）
       const dist = player.ridingTrain ? 16.5 : 9.4;
       const pitch = player.ridingTrain ? Math.max(0.28, player.camPitch) : player.camPitch;
       const horiz = Math.cos(pitch) * dist;
@@ -704,15 +1027,18 @@
     lastTime = now;
     elapsed += dt;
 
-    // ワールドのアニメーション更新（タイトル中もライブで動く！）
-    clouds.update(dt);
-    sobuLine.update(dt, elapsed, gameStarted ? player.up : null);
-    highway.update(dt);
+    // ワールド＆秘密基地のアニメーション更新
+    if (player.worldMode === 'secret-base') {
+      secretBase.update(dt, elapsed);
+    } else {
+      clouds.update(dt);
+      sobuLine.update(dt, elapsed, gameStarted ? player.up : null);
+      highway.update(dt);
+      buildings.update(dt, elapsed);
+    }
     applyTimeVisuals(dt, false);
 
-    // プレイ中の入力集計とプレイヤー更新
-    if (gameStarted) {
-      // 指を離したあとのカメラ回転にわずかな慣性をつけて滑らかに
+    if (gameStarted && !isInputLocked()) {
       if (!dragState.active && (Math.abs(dragState.velYaw) > 0.0004 || Math.abs(dragState.velPitch) > 0.0004)) {
         const mode = CAMERA_MODES[camModeIdx].key;
         const damp = Math.pow(0.06, dt);
@@ -730,15 +1056,17 @@
       if (keys['KeyS'] || keys['ArrowDown']) mz -= 1;
 
       const isDash = dashToggle || !!(keys['ShiftLeft'] || keys['ShiftRight']);
-      player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key);
+      player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key, secretBase);
       updateHUD();
+    } else if (gameStarted && player.worldMode === 'planet' && player.ridingTrain) {
+      // モーダル中は電車だけ位置同期
+      player.update(dt, { moveX: 0, moveZ: 0, dash: false }, CAMERA_MODES[camModeIdx].key, secretBase);
+    }
 
-      // アナウンスバナーの自動非表示
-      if (announceTimer > 0) {
-        announceTimer -= dt;
-        if (announceTimer <= 0) {
-          announceBanner.classList.add('hidden');
-        }
+    if (announceTimer > 0) {
+      announceTimer -= dt;
+      if (announceTimer <= 0) {
+        announceBanner.classList.add('hidden');
       }
     }
 

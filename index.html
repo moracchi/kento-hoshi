@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -31,9 +31,9 @@
       </p>
       <div class="title-chips">
         <span class="chip chip-yellow">🚃 総武線にのれる</span>
-        <span class="chip chip-blue">🛣️ 防音ガラス高速</span>
-        <span class="chip chip-pink">🏫 小学校・お店</span>
-        <span class="chip chip-purple">🌙 ひる・ゆう・よる</span>
+        <span class="chip chip-blue">🛗 エレベーター＆ひみつきち</span>
+        <span class="chip chip-pink">🎮 5つのミニゲーム</span>
+        <span class="chip chip-purple">🛣️ 防音ガラス高速</span>
       </div>
       <button id="btnStart" class="btn-start">
         <span>🚶 ほしへ しゅっぱつ！</span>
@@ -63,6 +63,10 @@
 
     <!-- 右上：ツールボタン群 -->
     <div class="hud-top-right">
+      <button id="btnMap" class="hud-btn btn-star-chip" title="スポット＆スターてちょう">
+        <span>⭐</span>
+        <span id="starCountLabel">0/5</span>
+      </button>
       <button id="btnTime" class="hud-btn" title="時間（ひる・ゆう・よる）をきりかえ [T]">
         <span id="timeIcon">☀️</span>
         <span id="timeLabel" class="btn-label">ひる</span>
@@ -84,11 +88,14 @@
       <span id="announceText">🚃 総武線に のったよ！</span>
     </div>
 
-    <!-- 下部中央：アクションボタン（総武線の乗降など） -->
+    <!-- 下部中央：アクションボタン群（総武線の乗降 / ミニゲーム / エレベーター） -->
     <div class="hud-bottom-center">
+      <button id="btnSpotAction" class="btn-spot hidden">
+        <span id="spotActionText">🎮 ミニゲームであそぶ！</span>
+      </button>
       <button id="btnTrainAction" class="btn-train hidden">
         <span class="train-stripe"></span>
-        <span id="trainActionText">🚃 総武線にのる！（E）</span>
+        <span id="trainActionText">🚃 総武線にのる！</span>
       </button>
     </div>
 
@@ -139,19 +146,103 @@
           </div>
         </div>
         <div class="help-section">
-          <h3>🗺️ 星のみどころ</h3>
+          <h3>🗺️ 星のみどころ＆あそび</h3>
           <ul class="spot-list">
-            <li><strong>🚃 黄色い総武線</strong>：星をぐるっと1周！ホームや線路近くで乗れるよ</li>
+            <li><strong>🛗 ほしエレベーター</strong>：星を貫通して<strong>うらがわ</strong>や<strong>星の中心のひみつきち</strong>へ行けるよ！</li>
+            <li><strong>🎮 5つのミニゲーム</strong>：光るリングのある小学校・ファミレス・けんちゃん家・コンビニ・ひみつきちで遊んで⭐を集めよう</li>
+            <li><strong>🚃 黄色い総武線</strong>：星をぐるっと1周！駅や線路ちかくで乗れるよ</li>
             <li><strong>🛣️ 防音ガラス高速道路</strong>：透明な防音壁の中を車がビュンビュン走る！</li>
-            <li><strong>🏫 けんちゃん小学校</strong>：時計台とひろい校庭があるよ</li>
-            <li><strong>🏪 コンビニ・🍔 ファミレス</strong>：夜になるとあかりがピカッと光るよ</li>
-            <li><strong>📍 方角ガイド</strong>：左上の矢印バーをタップすると案内先が切り替わるよ</li>
+            <li><strong>⭐ 右上のスター手帳</strong>：タップすると全スポットの距離と方角ガイドを選べるよ</li>
           </ul>
         </div>
       </div>
       <div class="modal-foot">
         <button id="btnHelpOk" class="btn-modal-ok">わかった！あるきにいこう</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 🛗 エレベーター行き先選択モーダル -->
+  <div id="elevatorModal" class="modal-backdrop hidden">
+    <div class="modal-card elev-card">
+      <div class="modal-head">
+        <h2>🛗 ほしエレベーター</h2>
+        <button id="btnCloseElev" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <p class="elev-desc" id="elevCurrentText">どこへ いく？ けんと星を まっすぐ貫通するよ！</p>
+      <div class="elev-floors">
+        <button class="elev-floor-btn floor-north" data-dest="north">
+          <span class="ef-icon">🌍</span>
+          <span class="ef-info">
+            <strong>きた側（けんちゃん駅エリア）</strong>
+            <small>駅・けんちゃん家・コンビニ・ファミレス</small>
+          </span>
+          <span class="ef-tag" id="tagNorth">地上</span>
+        </button>
+        <button class="elev-floor-btn floor-core" data-dest="core">
+          <span class="ef-icon">✨</span>
+          <span class="ef-info">
+            <strong>ほしの中心「ひみつきち」</strong>
+            <small>コア司令台・ホログラム地球儀・スコアボード</small>
+          </span>
+          <span class="ef-tag" id="tagCore">地下 58m</span>
+        </button>
+        <button class="elev-floor-btn floor-south" data-dest="south">
+          <span class="ef-icon">🌏</span>
+          <span class="ef-info">
+            <strong>うらがわ（小学校エリア）</strong>
+            <small>星の真裏！しょうがっこうまえ駅・小学校</small>
+          </span>
+          <span class="ef-tag" id="tagSouth">うらがわ</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🚀 エレベーター移動中の地下貫通トンネル演出オーバーレイ -->
+  <div id="elevatorRideOverlay" class="elev-ride-overlay hidden">
+    <div class="elev-tunnel-lines"></div>
+    <div class="elev-ride-box">
+      <div class="elev-ride-icon">🚀🛗</div>
+      <div class="elev-ride-title" id="elevRideTitle">ひみつきちへ いどうちゅう…</div>
+      <div class="elev-ride-depth" id="elevRideDepth">しん度：0m</div>
+      <div class="elev-progress-track">
+        <div class="elev-progress-bar" id="elevProgressBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🎮 ミニゲーム共通モーダル -->
+  <div id="minigameModal" class="modal-backdrop hidden">
+    <div class="modal-card mg-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="mgTitle">🎮 ミニゲーム</h2>
+          <div id="mgSubtitle" class="mg-subtitle">たのしく あそぼう！</div>
+        </div>
+        <button id="btnCloseMg" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <div class="mg-hud-bar">
+        <span id="mgTimer" class="mg-pill pill-time">⏱️ 30びょう</span>
+        <span id="mgScore" class="mg-pill pill-score">0てん</span>
+        <span id="mgGoal" class="mg-pill pill-goal">★クリア：5</span>
+      </div>
+      <div id="mgStage" class="mg-stage"></div>
+    </div>
+  </div>
+
+  <!-- 🗺️ スポット＆スター手帳モーダル -->
+  <div id="mapModal" class="modal-backdrop hidden">
+    <div class="modal-card map-card">
+      <div class="modal-head">
+        <h2>⭐ けんと星 スポットてちょう</h2>
+        <button id="btnCloseMap" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 5</div>
+      <div class="map-section-title">🎮 ミニゲームきろく</div>
+      <div id="mapGamesList" class="map-games-list"></div>
+      <div class="map-section-title">📍 ばしょ案内（タップでコンパス設定）</div>
+      <div id="mapSpotsList" class="map-spots-list"></div>
     </div>
   </div>
 
@@ -165,12 +256,14 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js"></script>
-  <script src="js/textures.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/world-infra.js"></script>
-  <script src="js/world-buildings.js"></script>
-  <script src="js/player.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/math-sphere.js?v=3"></script>
+  <script src="js/textures.js?v=3"></script>
+  <script src="js/audio.js?v=3"></script>
+  <script src="js/world-infra.js?v=3"></script>
+  <script src="js/world-buildings.js?v=3"></script>
+  <script src="js/secret-base.js?v=3"></script>
+  <script src="js/minigames.js?v=3"></script>
+  <script src="js/player.js?v=3"></script>
+  <script src="js/main.js?v=3"></script>
 </body>
 </html>

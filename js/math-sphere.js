@@ -167,6 +167,8 @@
     walkablePads: [],
     /** ランドマーク一覧（エリア表示・コンパスナビ用） { id, name, icon, dir, radius } */
     landmarks: [],
+    /** 近づくとアクションボタンが出るスポット一覧（ミニゲーム・エレベーター等） */
+    interactables: [],
     /** 夕方・夜間に光らせるマテリアル一覧 { mat, baseColor, maxIntensity } */
     nightEmissives: [],
     /** 夜間に点灯する街灯ポイントライト・ヘッドライト等 */
@@ -179,6 +181,7 @@
       this.colliders = [];
       this.walkablePads = [];
       this.landmarks = [];
+      this.interactables = [];
       this.nightEmissives = [];
       this.nightLights = [];
       this.occupiedZones = [];
@@ -231,6 +234,21 @@
         icon: icon,
         dir: dir.clone().normalize(),
         areaRadius: areaRadius || 13
+      });
+    },
+
+    /** インタラクティブスポット（ミニゲーム・エレベーター等）を登録 */
+    addInteractable: function (item) {
+      this.interactables.push({
+        id: item.id,
+        type: item.type, // 'minigame' | 'elevator'
+        gameId: item.gameId || null,
+        side: item.side || null,
+        label: item.label,
+        buttonText: item.buttonText,
+        theme: item.theme || 'game',
+        dir: item.dir.clone().normalize(),
+        radius: item.radius || 5.8
       });
     },
 

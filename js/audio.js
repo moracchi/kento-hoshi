@@ -125,6 +125,41 @@
       this._playTone(760, 755, 0.18, 'sine', v, 0);
       this._playTone(1520, 1510, 0.14, 'triangle', v * 0.45, 0);
     }
+
+    /** ミニゲーム：正解ピンポン音 */
+    playCorrect() {
+      this._playTone(659.25, 659.25, 0.09, 'sine', 0.13, 0);
+      this._playTone(880, 1046.5, 0.18, 'triangle', 0.13, 0.08);
+    }
+
+    /** ミニゲーム：ミスブザー音 */
+    playWrong() {
+      this._playTone(220, 165, 0.18, 'sawtooth', 0.08, 0);
+    }
+
+    /** コンビニレジの「ピッ！」スキャン音 */
+    playBeep() {
+      this._playTone(1760, 1760, 0.075, 'square', 0.06, 0);
+    }
+
+    /** スター獲得ファンファーレ */
+    playFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      notes.forEach((f, i) => {
+        this._playTone(f, f, 0.25, 'triangle', 0.12, i * 0.085);
+      });
+    }
+
+    /** エレベーターのウィーン＆到着チーン音 */
+    playElevatorMove() {
+      this._playTone(220, 440, 0.65, 'sine', 0.08, 0);
+      this._playTone(440, 260, 0.55, 'sine', 0.07, 0.65);
+    }
+
+    playElevatorDing() {
+      this._playTone(1046.5, 1046.5, 0.42, 'sine', 0.14, 0);
+      this._playTone(1567.98, 1567.98, 0.35, 'triangle', 0.08, 0.06);
+    }
   }
 
   global.KenAudio = new SoundManager();

@@ -154,11 +154,25 @@
       this.mesh = this.parts.root;
       scene.add(this.mesh);
 
+      // ジャンプ位置や接地が分かりやすくなる足元の丸いドロップシャドウ
+      const shadowGeo = new THREE.CircleGeometry(0.42, 16);
+      shadowGeo.rotateX(-Math.PI / 2);
+      this.dropShadowMat = new THREE.MeshBasicMaterial({
+        color: 0x1e293b,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false
+      });
+      this.dropShadow = new THREE.Mesh(shadowGeo, this.dropShadowMat);
+      scene.add(this.dropShadow);
+
+      // ワールドモード：'planet'（球面歩行） / 'secret-base'（星の中心フラット歩行）
+      this.worldMode = 'planet';
+      this.basePos = new THREE.Vector3(0, -3.5, -5.2);
+
       // 初期位置：けんちゃん駅前広場（駅ホーム・総武線・コンビニ・ビルが一望できる場所！）
       this.up = KenSphere.latLonToDir(9.5, 0);
       // 初期向き：南（駅＆総武線の方向）を見る
-      const initBasis = KenSphere.buildTangentBasis(this.up, 0);
-      // lat=9.5 の地点から赤道(lat=0)方向は -Y 寄り
       const toStation = KenSphere.latLonToDir(0, 0).sub(this.up);
       toStation.addScaledVector(this.up, -toStation.dot(this.up)).normalize();
 
@@ -176,6 +190,46 @@
       this.ridingTrain = null;
       this.lastAnnouncedStation = '';
 
+      this._syncTransform();
+    }
+
+    /** 星の中心「ひみつきち」へ入場する */
+    enterSecretBase(floorY) {
+      this.ridingTrain = null;
+      this.worldMode = 'secret-base';
+      this.basePos.set(0, floorY, -5.0);
+      this.up.set(0, 1, 0);
+      this.facing.set(0, 0, 1);     // 中央のホログラム司令台を向く
+      this.camForward.set(0, 0, 1);
+      this.camPitch = 0.28;
+      this.altitude = 0;
+      this.velY = 0;
+      this.grounded = true;
+      this.mesh.visible = true;
+      this._syncTransform();
+    }
+
+    /** 地上の指定位置（エレベーター乗り場前など）へワープ到着する */
+    teleportToPlanet(entryDir, forwardDir) {
+      this.ridingTrain = null;
+      this.worldMode = 'planet';
+      this.up.copy(entryDir).normalize();
+      this.up = KenSphere.WorldRegistry.resolveCollisions(this.up, 0.5, 0.2);
+      const fwd = (forwardDir ? forwardDir.clone() : new THREE.Vector3(0, 1, 0));
+      fwd.addScaledVector(this.up, -fwd.dot(this.up));
+      if (fwd.lengthSq() < 1e-6) {
+        const b = KenSphere.buildTangentBasis(this.up, 0);
+        fwd.copy(b.forward);
+      } else {
+        fwd.normalize();
+      }
+      this.facing.copy(fwd);
+      this.camForward.copy(fwd);
+      this.camPitch = 0.34;
+      this.altitude = KenSphere.WorldRegistry.getGroundHeight(this.up, 0.5);
+      this.velY = 0;
+      this.grounded = true;
+      this.mesh.visible = true;
       this._syncTransform();
     }
 
@@ -246,7 +300,59 @@
      * 毎フレームの物理・アニメーション更新
      * input: { moveX, moveZ, dash }
      */
-    update(dt, input, cameraMode) {
+    update(dt, input, cameraMode, secretBase) {
+      // 星の中心「ひみつきち」フラット床モードの歩行処理
+      if (this.worldMode === 'secret-base') {
+        this.mesh.visible = cameraMode !== 'first';
+        this.up.set(0, 1, 0);
+        const camRight = new THREE.Vector3().crossVectors(this.camForward, this.up).normalize();
+        const moveVec = new THREE.Vector3()
+          .addScaledVector(camRight, input.moveX)
+          .addScaledVector(this.camForward, input.moveZ);
+        const moveLen = moveVec.length();
+        const isMoving = moveLen > 0.05;
+
+        if (isMoving) {
+          const moveMag = Math.min(1, moveLen);
+          const moveDir = moveVec.clone().normalize();
+          const speed = (input.dash ? DASH_SPEED * 0.8 : WALK_SPEED * 0.85) * moveMag;
+          this.basePos.x += moveDir.x * speed * dt;
+          this.basePos.z += moveDir.z * speed * dt;
+          if (secretBase) {
+            const fixed = secretBase.resolveInteriorPos(this.basePos.x, this.basePos.z);
+            this.basePos.x = fixed.x;
+            this.basePos.z = fixed.z;
+          }
+          this.facing.lerp(moveDir, Math.min(1, dt * 13));
+          this.facing.y = 0;
+          if (this.facing.lengthSq() > 1e-6) this.facing.normalize();
+          this.walkPhase += dt * (input.dash ? 14.5 : 10.0) * moveMag;
+          if (this.grounded) KenAudio.playStep(input.dash);
+        } else {
+          this.walkPhase = THREE.MathUtils.lerp(this.walkPhase, Math.round(this.walkPhase / Math.PI) * Math.PI, Math.min(1, dt * 8));
+        }
+
+        // ジャンプ物理（秘密基地内でもぴょんぴょん跳べる！）
+        if (!this.grounded || this.altitude > 0.02) {
+          this.velY -= GRAVITY * dt;
+          this.altitude += this.velY * dt;
+          if (this.altitude <= 0) {
+            this.altitude = 0;
+            if (!this.grounded && this.velY < -3.0) {
+              this.squash = 0.78;
+              KenAudio.playLand();
+            }
+            this.velY = 0;
+            this.grounded = true;
+          } else {
+            this.grounded = false;
+          }
+        }
+        this._updateLimbs(dt, isMoving, input.dash);
+        this._syncTransform();
+        return;
+      }
+
       // 総武線に乗車中の場合
       if (this.ridingTrain) {
         const headCar = this.ridingTrain.cars[0];
@@ -348,15 +454,17 @@
         this.grounded = true;
       }
 
-      // ぷにゅっとした弾性スケール復帰
-      this.squash = THREE.MathUtils.lerp(this.squash, 1.0, Math.min(1, dt * 11));
+      this._updateLimbs(dt, isMoving, input.dash);
+      this._syncTransform();
+    }
 
-      // 手足＆頭のかわいいアニメーション
-      const swing = isMoving && this.grounded ? Math.sin(this.walkPhase) * (input.dash ? 0.85 : 0.62) : 0;
+    /** 手足＆ぷにゅアニメーション共通更新 */
+    _updateLimbs(dt, isMoving, isDash) {
+      this.squash = THREE.MathUtils.lerp(this.squash, 1.0, Math.min(1, dt * 11));
+      const swing = isMoving && this.grounded ? Math.sin(this.walkPhase) * (isDash ? 0.85 : 0.62) : 0;
       const bob = isMoving && this.grounded ? Math.abs(Math.sin(this.walkPhase)) * 0.1 : 0;
 
       if (!this.grounded) {
-        // ジャンプ中は元気なバンザイ風ポーズ
         this.parts.armL.rotation.x = THREE.MathUtils.lerp(this.parts.armL.rotation.x, -2.3, dt * 12);
         this.parts.armR.rotation.x = THREE.MathUtils.lerp(this.parts.armR.rotation.x, -2.3, dt * 12);
         this.parts.legL.rotation.x = THREE.MathUtils.lerp(this.parts.legL.rotation.x, 0.45, dt * 12);
@@ -371,20 +479,38 @@
       this.parts.animGroup.position.y = bob;
       const invSq = 1 / Math.sqrt(this.squash);
       this.parts.animGroup.scale.set(invSq, this.squash, invSq);
-
-      this._syncTransform();
     }
 
-    /** 3Dメッシュの位置・クォータニオンを反映 */
+    /** 3Dメッシュの位置・クォータニオン・足元影を反映 */
     _syncTransform() {
       const xAxis = new THREE.Vector3().crossVectors(this.up, this.facing).normalize();
       const mat = new THREE.Matrix4().makeBasis(xAxis, this.up, this.facing);
-      this.mesh.position.copy(this.up).multiplyScalar(R + this.altitude);
       this.mesh.quaternion.setFromRotationMatrix(mat);
+
+      if (this.worldMode === 'secret-base') {
+        this.mesh.position.set(this.basePos.x, this.basePos.y + this.altitude, this.basePos.z);
+        this.dropShadow.visible = !this.ridingTrain;
+        this.dropShadow.position.set(this.basePos.x, this.basePos.y + 0.05, this.basePos.z);
+        this.dropShadow.quaternion.identity();
+      } else {
+        this.mesh.position.copy(this.up).multiplyScalar(R + this.altitude);
+        this.dropShadow.visible = !this.ridingTrain;
+        const groundH = KenSphere.WorldRegistry.getGroundHeight(this.up, this.altitude);
+        this.dropShadow.position.copy(this.up).multiplyScalar(R + groundH + 0.09);
+        this.dropShadow.quaternion.copy(this.mesh.quaternion);
+      }
+
+      const hDiff = Math.max(0, this.altitude);
+      const sScale = Math.max(0.45, 1 - hDiff * 0.22);
+      this.dropShadow.scale.setScalar(sScale);
+      this.dropShadowMat.opacity = Math.max(0.1, 0.34 - hDiff * 0.1);
     }
 
     /** 現在のワールド3D座標（足元） */
     getWorldPosition() {
+      if (this.worldMode === 'secret-base') {
+        return new THREE.Vector3(this.basePos.x, this.basePos.y + this.altitude, this.basePos.z);
+      }
       return this.up.clone().multiplyScalar(R + this.altitude);
     }
   }
