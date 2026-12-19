@@ -84,8 +84,10 @@
 
   const elevatorRideOverlay = document.getElementById('elevatorRideOverlay');
   const elevRideTitle = document.getElementById('elevRideTitle');
+  const elevRideLayer = document.getElementById('elevRideLayer');
   const elevRideDepth = document.getElementById('elevRideDepth');
   const elevProgressBar = document.getElementById('elevProgressBar');
+  const elevCabinDot = document.getElementById('elevCabinDot');
 
   // スポット＆スター手帳モーダル
   const mapModal = document.getElementById('mapModal');
@@ -183,6 +185,7 @@
   const buildings = KenBuildings.buildAllBuildings(surfaceGroup);
 
   const secretBase = KenSecretBase.buildSecretBase(scene);
+  const undergroundShaft = KenSecretBase.buildUndergroundShaft(scene);
   const player = new KenPlayer.SpherePlayer(scene);
 
   /* ---------- ミニゲーム管理＆スター進捗同期 ---------- */
@@ -265,6 +268,12 @@
   let currentNightGlow = 0;
 
   function applyTimeVisuals(dt, instant) {
+    // エレベーター地中もぐり中は暗い地中背景＋霧なし
+    if (elevRide.active) {
+      scene.background.setHex(0x0b1020);
+      scene.fog.density = 0;
+      return;
+    }
     // 秘密基地に滞在中は専用宇宙空間背景を維持
     if (player.worldMode === 'secret-base') {
       scene.background.setHex(0x090d1f);
@@ -428,9 +437,27 @@
     if (e.target === mapModal) mapModal.classList.add('hidden');
   });
 
-  /* ---------- エレベーター行き先選択＆貫通移動演出 ---------- */
+  /* ---------- エレベーター行き先選択＆3D地中貫通もぐり演出 ---------- */
   let currentElevatorOrigin = 'north';
   let isElevatorTraveling = false;
+  const elevRide = {
+    active: false,
+    from: 'north',
+    to: 'core',
+    startY: R,
+    endY: 0,
+    cabinY: R,
+    elapsed: 0,
+    duration: 3.2,
+    yaw: 0.4,
+    pitch: 0.14
+  };
+
+  function sideToShaftY(side) {
+    if (side === 'north') return R - 0.5;
+    if (side === 'south') return -(R - 0.5);
+    return 0;
+  }
 
   function openElevatorModal(originSide) {
     KenAudio.unlock();
@@ -447,7 +474,7 @@
     elevCurrentText.textContent =
       originSide === 'core'
         ? 'いまは「ひみつきち」にいるよ！どちらの地上に出る？'
-        : 'どこへ いく？ けんと星を まっすぐ貫通するよ！';
+        : 'どこへ いく？ けんと星の地中を まっすぐもぐるよ！';
 
     elevatorModal.classList.remove('hidden');
   }
@@ -462,76 +489,166 @@
 
     isElevatorTraveling = true;
     elevatorModal.classList.add('hidden');
+    hud.classList.add('hidden');
+    // 乗車中も左上のマイクラ座標だけは見えるように coordsBox を一時的に前面オーバーレイへ移動
+    if (coordsBox && elevatorRideOverlay) {
+      elevatorRideOverlay.appendChild(coordsBox);
+      coordsBox.style.position = 'fixed';
+      coordsBox.style.top = 'max(14px, env(safe-area-inset-top))';
+      coordsBox.style.left = 'max(14px, env(safe-area-inset-left))';
+    }
     elevatorRideOverlay.classList.remove('hidden');
     KenAudio.playElevatorMove();
 
     const titles = {
-      north: '🌍 きた側（けんちゃん駅エリア）へ じょうしょう中…',
-      core: '✨ ほしの中心「ひみつきち」へ かこう中…',
-      south: '🌏 ほしのうらがわ（小学校エリア）へ 貫通中…'
+      north: '🌍 きた側（けんちゃん駅エリア）へ 上昇中！',
+      core: '✨ ほしの中心「ひみつきち」へ 地中もぐり中！',
+      south: '🌏 ほしのうらがわ（小学校エリア）へ 貫通中！'
     };
-    elevRideTitle.textContent = titles[dest] || 'いどうちゅう…';
+    elevRideTitle.textContent = titles[dest] || '地中をいどうちゅう…';
 
-    const startMs = performance.now();
-    const durationMs = 1250;
-    const fromSide = currentElevatorOrigin;
+    const isFullThrough = (currentElevatorOrigin !== 'core' && dest !== 'core');
+    elevRide.active = true;
+    elevRide.from = currentElevatorOrigin;
+    elevRide.to = dest;
+    elevRide.startY = sideToShaftY(currentElevatorOrigin);
+    elevRide.endY = sideToShaftY(dest);
+    elevRide.cabinY = elevRide.startY;
+    elevRide.elapsed = 0;
+    elevRide.duration = isFullThrough ? 4.8 : 3.2;
+    elevRide.yaw = 0.35;
+    elevRide.pitch = 0.16;
 
-    function animRide(now) {
-      const p = Math.min(1, (now - startMs) / durationMs);
-      elevProgressBar.style.width = (p * 100).toFixed(1) + '%';
+    // 3D空間を地中貫通シャフトへ切り替え！
+    surfaceGroup.visible = false;
+    secretBase.setActive(false);
+    undergroundShaft.setActive(true);
+    player.mesh.visible = true;
+    player.dropShadow.visible = false;
+    applyTimeVisuals(1, true);
+  }
 
-      // 移動ルートに応じたリアルな深度表示
-      let depthMsg = '';
-      if (fromSide !== 'core' && dest === 'core') {
-        const d = Math.round(p * 58);
-        depthMsg = '地下 ' + d + 'm（ほしの中心まで あと ' + (58 - d) + 'm）';
-      } else if (fromSide === 'core' && dest !== 'core') {
-        const d = Math.round((1 - p) * 58);
-        depthMsg = '地下 ' + d + 'm → 地上へぐんぐん上昇！';
-      } else {
-        // 地上から星の真裏へ貫通！
-        if (p < 0.5) {
-          const d = Math.round((p * 2) * 58);
-          depthMsg = '地下 ' + d + 'm（ほしの中心を通過中！）';
-        } else {
-          const d = Math.round((1 - (p - 0.5) * 2) * 58);
-          depthMsg = 'ほしの中心突破！ うらがわ地上まで ' + d + 'm';
-        }
-      }
-      elevRideDepth.textContent = depthMsg;
+  /** 毎フレームの3D地中エレベーター移動更新 */
+  function updateElevatorRide(dt, elapsed) {
+    elevRide.elapsed += dt;
+    const rawT = Math.min(1, elevRide.elapsed / elevRide.duration);
+    // なめらかな加減速（smoothstep）
+    const ease = rawT * rawT * (3 - 2 * rawT);
+    elevRide.cabinY = THREE.MathUtils.lerp(elevRide.startY, elevRide.endY, ease);
 
-      if (p < 1) {
-        requestAnimationFrame(animRide);
-        return;
-      }
-
-      // 到着処理
-      if (dest === 'core') {
-        surfaceGroup.visible = false;
-        secretBase.setActive(true);
-        secretBase.refreshBoard(miniGames.getStats());
-        player.enterSecretBase(secretBase.FLOOR_Y);
-        showAnnounce('✨ けんと星の中心「ひみつきち」へ とうちゃく！');
-      } else {
-        secretBase.setActive(false);
-        surfaceGroup.visible = true;
-        const targetElev = dest === 'north' ? buildings.elevators.north : buildings.elevators.south;
-        player.teleportToPlanet(targetElev.entryDir, targetElev.forward);
-        applyTimeVisuals(1, true);
-        showAnnounce(
-          dest === 'north'
-            ? '🌍 きた側（けんちゃん駅エリア）に とうちゃく！'
-            : '🌏 ほしのうらがわ（小学校エリア）に とうちゃく！'
-        );
-      }
-
-      camInitialized = false;
-      KenAudio.playElevatorDing();
-      elevatorRideOverlay.classList.add('hidden');
-      isElevatorTraveling = false;
+    // ドラッグしていないときはゆっくり見回して鉱石や化石をぐるっと眺める
+    if (!dragState.active) {
+      elevRide.yaw += dt * 0.42;
     }
 
-    requestAnimationFrame(animRide);
+    // 移動ルートに応じた重力方向（ロール角）：
+    // ・きた⇄中心 は北が上 (0)、うら⇄中心 はうら地表が上 (π)
+    // ・きた⇄うら の全貫通時のみ、中心通過 (-10〜+10m) で重力がくるっと180度反転！
+    let rollAngle = 0;
+    const isFullThrough = (elevRide.from !== 'core' && elevRide.to !== 'core');
+    if (isFullThrough) {
+      const flipT = THREE.MathUtils.smoothstep(elevRide.cabinY, -10, 10);
+      rollAngle = (1 - flipT) * Math.PI;
+    } else if (elevRide.from === 'south' || elevRide.to === 'south') {
+      rollAngle = Math.PI;
+    }
+    const qFlip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rollAngle);
+    const localUp = new THREE.Vector3(0, 1, 0).applyQuaternion(qFlip).normalize();
+
+    // ガラスキャビン＆中のけんちゃんを同期配置
+    undergroundShaft.update(dt, elapsed, elevRide.cabinY);
+    undergroundShaft.cabin.quaternion.copy(qFlip);
+
+    player.mesh.position.set(0, elevRide.cabinY, 0);
+    // けんちゃんもキャビンと一緒に立ち、中心通過で重力がひっくり返る！
+    player.mesh.quaternion.copy(qFlip);
+
+    // 3Dカメラ：キャビン斜め後ろ（半径3.15mなのでトンネル壁4.6mの内側）から地層とキャラを映す
+    const camDist = 3.15;
+    const localOffset = new THREE.Vector3(
+      Math.sin(elevRide.yaw) * camDist,
+      1.65 + elevRide.pitch * 1.4,
+      Math.cos(elevRide.yaw) * camDist
+    ).applyQuaternion(qFlip);
+    const lookOffset = new THREE.Vector3(0, 1.05, 0).applyQuaternion(qFlip);
+
+    camera.position.set(0, elevRide.cabinY, 0).add(localOffset);
+    camera.up.copy(localUp);
+    camera.lookAt(new THREE.Vector3(0, elevRide.cabinY, 0).add(lookOffset));
+
+    // 地層名・深度・貫通ゲージ・リアルタイムマイクラ座標を更新！
+    const depth = Math.max(0, Math.round(R - Math.abs(elevRide.cabinY)));
+    if (isFullThrough && Math.abs(elevRide.cabinY) < 9) {
+      elevRideLayer.textContent = '🌀 ほしの中心を突破！重力がひっくり返るよ！';
+    } else {
+      elevRideLayer.textContent = undergroundShaft.getLayerLabel(elevRide.cabinY);
+    }
+    if (elevRide.cabinY > 1) {
+      elevRideDepth.textContent = 'きた側 地下 ' + depth + 'm';
+    } else if (elevRide.cabinY < -1) {
+      elevRideDepth.textContent = 'うらがわ 地下 ' + depth + 'm';
+    } else {
+      elevRideDepth.textContent = '✨ ほしの中心 地下 58m！';
+    }
+
+    // 0% = きた側(+58), 50% = 中心(0), 100% = うらがわ(-58)
+    const routePct = THREE.MathUtils.clamp(((R - elevRide.cabinY) / (R * 2)) * 100, 0, 100);
+    elevProgressBar.style.width = routePct.toFixed(1) + '%';
+    if (elevCabinDot) elevCabinDot.style.left = routePct.toFixed(1) + '%';
+
+    // けんと星の貫通軸上の本物の3D座標を左上の座標ボックスへリアルタイム反映！
+    if (coordsBox && buildings.elevators && buildings.elevators.north) {
+      const axis = buildings.elevators.north.dir;
+      const rx = Math.round(axis.x * elevRide.cabinY);
+      const ry = Math.round(axis.y * elevRide.cabinY);
+      const rz = Math.round(axis.z * elevRide.cabinY);
+      coordsBox.textContent = '位置: ' + rx + ', ' + ry + ', ' + rz;
+    }
+
+    // 到着判定
+    if (rawT >= 1) {
+      finishElevatorRide();
+    }
+  }
+
+  function finishElevatorRide() {
+    const dest = elevRide.to;
+    elevRide.active = false;
+    undergroundShaft.setActive(false);
+
+    // 座標ボックスを元の左上 HUD コンテナに戻す
+    const topLeft = document.querySelector('.hud-top-left');
+    if (coordsBox && topLeft) {
+      coordsBox.style.position = '';
+      coordsBox.style.top = '';
+      coordsBox.style.left = '';
+      topLeft.appendChild(coordsBox);
+    }
+
+    if (dest === 'core') {
+      surfaceGroup.visible = false;
+      secretBase.setActive(true);
+      secretBase.refreshBoard(miniGames.getStats());
+      player.enterSecretBase(secretBase.FLOOR_Y);
+      showAnnounce('✨ けんと星の中心「ひみつきち」へ とうちゃく！');
+    } else {
+      secretBase.setActive(false);
+      surfaceGroup.visible = true;
+      const targetElev = dest === 'north' ? buildings.elevators.north : buildings.elevators.south;
+      player.teleportToPlanet(targetElev.entryDir, targetElev.forward);
+      applyTimeVisuals(1, true);
+      showAnnounce(
+        dest === 'north'
+          ? '🌍 きた側（けんちゃん駅エリア）に とうちゃく！'
+          : '🌏 ほしのうらがわ（小学校エリア）に とうちゃく！'
+      );
+    }
+
+    camInitialized = false;
+    KenAudio.playElevatorDing();
+    elevatorRideOverlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    isElevatorTraveling = false;
   }
 
   elevFloorBtns.forEach((btn) => {
@@ -604,9 +721,9 @@
     keys[e.code] = false;
   });
 
-  // キャンバス上のドラッグ・スワイプによるカメラ回転
+  // キャンバス上のドラッグ・スワイプによるカメラ回転（エレベーター地中もぐり中も見回し可能！）
   canvas.addEventListener('pointerdown', (e) => {
-    if (isInputLocked()) return;
+    if (isInputLocked() && !elevRide.active) return;
     e.preventDefault();
     KenAudio.unlock();
     if (dragState.active) return;
@@ -628,6 +745,12 @@
     const dy = e.clientY - dragState.lastY;
     dragState.lastX = e.clientX;
     dragState.lastY = e.clientY;
+
+    if (elevRide.active) {
+      elevRide.yaw -= dx * 0.008;
+      elevRide.pitch = THREE.MathUtils.clamp(elevRide.pitch + dy * 0.004, -0.35, 0.55);
+      return;
+    }
 
     const mode = CAMERA_MODES[camModeIdx].key;
     const yawSens = mode === 'first' ? 0.0062 : 0.0072;
@@ -1038,6 +1161,14 @@
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     elapsed += dt;
+
+    // 3D地中エレベーター乗車中の専用フレーム更新
+    if (elevRide.active) {
+      applyTimeVisuals(dt, false);
+      updateElevatorRide(dt, elapsed);
+      renderer.render(scene, camera);
+      return;
+    }
 
     // ワールド＆秘密基地のアニメーション更新
     if (player.worldMode === 'secret-base') {

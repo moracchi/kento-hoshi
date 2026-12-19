@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -202,16 +202,23 @@
     </div>
   </div>
 
-  <!-- 🚀 エレベーター移動中の地下貫通トンネル演出オーバーレイ -->
-  <div id="elevatorRideOverlay" class="elev-ride-overlay hidden">
-    <div class="elev-tunnel-lines"></div>
-    <div class="elev-ride-box">
-      <div class="elev-ride-icon">🚀🛗</div>
-      <div class="elev-ride-title" id="elevRideTitle">ひみつきちへ いどうちゅう…</div>
-      <div class="elev-ride-depth" id="elevRideDepth">しん度：0m</div>
-      <div class="elev-progress-track">
-        <div class="elev-progress-bar" id="elevProgressBar"></div>
+  <!-- 🚀 エレベーター地中もぐり中のシースルー計器HUD（3D地中ビューを邪魔しない透明UI） -->
+  <div id="elevatorRideOverlay" class="elev-ride-hud hidden">
+    <div class="elev-hud-top">
+      <div class="elev-hud-title" id="elevRideTitle">🛗 ひみつきちへ もぐっているよ！</div>
+      <div class="elev-hud-layer" id="elevRideLayer">🌱 土と根っこの層</div>
+    </div>
+    <div class="elev-hud-bottom">
+      <div class="elev-hud-depth" id="elevRideDepth">地下 0m</div>
+      <div class="elev-route-bar">
+        <span class="er-label">🌍 きた</span>
+        <div class="elev-progress-track">
+          <div class="elev-progress-bar" id="elevProgressBar"></div>
+          <div class="elev-cabin-dot" id="elevCabinDot">🛗</div>
+        </div>
+        <span class="er-label">🌏 うら</span>
       </div>
+      <div class="elev-hud-hint">👆 スワイプで まわりの地層を見まわしてみよう！</div>
     </div>
   </div>
 
@@ -259,14 +266,14 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=4"></script>
-  <script src="js/textures.js?v=4"></script>
-  <script src="js/audio.js?v=4"></script>
-  <script src="js/world-infra.js?v=4"></script>
-  <script src="js/world-buildings.js?v=4"></script>
-  <script src="js/secret-base.js?v=4"></script>
-  <script src="js/minigames.js?v=4"></script>
-  <script src="js/player.js?v=4"></script>
-  <script src="js/main.js?v=4"></script>
+  <script src="js/math-sphere.js?v=5"></script>
+  <script src="js/textures.js?v=5"></script>
+  <script src="js/audio.js?v=5"></script>
+  <script src="js/world-infra.js?v=5"></script>
+  <script src="js/world-buildings.js?v=5"></script>
+  <script src="js/secret-base.js?v=5"></script>
+  <script src="js/minigames.js?v=5"></script>
+  <script src="js/player.js?v=5"></script>
+  <script src="js/main.js?v=5"></script>
 </body>
 </html>
