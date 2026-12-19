@@ -82,7 +82,7 @@
   const tagNorth = document.getElementById('tagNorth');
   const tagCore = document.getElementById('tagCore');
   const tagSouth = document.getElementById('tagSouth');
-  const elevFloorBtns = document.querySelectorAll('.elev-floor-btn');
+  const elevFloorBtns = document.querySelectorAll('#elevatorModal .elev-floor-btn');
 
   const elevatorRideOverlay = document.getElementById('elevatorRideOverlay');
   const elevRideTitle = document.getElementById('elevRideTitle');
@@ -530,6 +530,7 @@
 
   function travelByElevator(dest) {
     if (isElevatorTraveling) return;
+    if (dest !== 'north' && dest !== 'core' && dest !== 'south') return;
     if (dest === currentElevatorOrigin) {
       elevatorModal.classList.add('hidden');
       showAnnounce('🛗 いま そのフロアにいるよ！');
