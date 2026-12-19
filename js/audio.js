@@ -160,6 +160,48 @@
       this._playTone(1046.5, 1046.5, 0.42, 'sine', 0.14, 0);
       this._playTone(1567.98, 1567.98, 0.35, 'triangle', 0.08, 0.06);
     }
+
+    /** ジャンプ台のびよーん大ジャンプ音 */
+    playSuperJump() {
+      this._playTone(260, 1180, 0.34, 'sine', 0.15, 0);
+      this._playTone(390, 1480, 0.28, 'triangle', 0.09, 0.05);
+    }
+
+    /** ポヨンバウンス音 */
+    playBoing() {
+      this._playTone(240, 520, 0.14, 'sine', 0.12, 0);
+      this._playTone(520, 310, 0.12, 'triangle', 0.09, 0.1);
+    }
+
+    /** ほしコイン取得チャリーン音 */
+    playCoin() {
+      this._playTone(987.77, 987.77, 0.07, 'sine', 0.12, 0);
+      this._playTone(1318.51, 1318.51, 0.22, 'triangle', 0.13, 0.065);
+    }
+
+    /** マイカーエンジン始動音 */
+    playCarStart() {
+      this._playTone(110, 260, 0.22, 'sawtooth', 0.07, 0);
+      this._playTone(260, 420, 0.25, 'triangle', 0.09, 0.18);
+    }
+
+    /** 花火の打ち上げ＆ドーン音 */
+    playFireworkLaunch() {
+      this._playTone(320, 1150, 0.48, 'sine', 0.08, 0);
+    }
+
+    playFireworkBoom() {
+      this._playTone(150, 45, 0.36, 'sawtooth', 0.11, 0);
+      this._playTone(880, 420, 0.28, 'triangle', 0.07, 0.04);
+      this._playTone(1320, 660, 0.24, 'sine', 0.06, 0.09);
+    }
+
+    /** 自販機ガコンッ＆パワーアップ音 */
+    playVending() {
+      this._playTone(160, 90, 0.1, 'square', 0.07, 0);
+      this._playTone(523.25, 783.99, 0.14, 'triangle', 0.11, 0.14);
+      this._playTone(783.99, 1046.5, 0.18, 'sine', 0.11, 0.24);
+    }
   }
 
   global.KenAudio = new SoundManager();

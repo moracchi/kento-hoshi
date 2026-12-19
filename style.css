@@ -445,6 +445,39 @@ body {
   box-shadow: 0 5px 0 #5f3dc4, 0 10px 22px rgba(0, 0, 0, 0.25);
 }
 
+.btn-spot.theme-highway {
+  background: linear-gradient(180deg, #3bc9db 0%, #1098ad 100%);
+  box-shadow: 0 5px 0 #0b7285, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.btn-spot.theme-train {
+  background: linear-gradient(180deg, #ffe066 0%, #fab005 100%);
+  color: #3d2800;
+  box-shadow: 0 5px 0 #c27803, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.btn-spot.theme-park {
+  background: linear-gradient(180deg, #faa2c1 0%, #f06595 100%);
+  box-shadow: 0 5px 0 #c2255c, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.speedo-box {
+  align-self: flex-start;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(250, 82, 82, 0.92), rgba(247, 103, 7, 0.92));
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.coin-sep {
+  margin-left: 4px;
+}
+
 .btn-spot:active {
   transform: translateY(3px) scale(0.98);
 }
@@ -1055,8 +1088,172 @@ body {
 .pill-goal  { background: #fff9db; color: #a65c00; }
 
 .mg-stage {
+  position: relative;
   min-height: 270px;
+  overflow: hidden;
 }
+
+.mg-combo-badge {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mg-combo-badge.hot {
+  background: #fff4e6;
+  color: #d9480f;
+  border: 2px solid #ffa94d;
+}
+
+.mg-combo-badge.fever {
+  background: linear-gradient(90deg, #ff6b6b, #ffd43b, #38d9a9, #4dabf7);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  animation: pulseBtn 0.6s ease-in-out infinite;
+}
+
+.mg-float-pop {
+  position: absolute;
+  z-index: 10;
+  pointer-events: none;
+  font-size: 20px;
+  font-weight: 900;
+  text-shadow: 0 2px 0 #ffffff, 0 3px 8px rgba(0, 0, 0, 0.25);
+  animation: floatPop 0.68s ease-out forwards;
+}
+
+@keyframes floatPop {
+  0%   { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+  40%  { opacity: 1; transform: translate(-50%, -22px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+}
+
+.mg-customer-box.vip {
+  background: linear-gradient(135deg, #fff9db, #ffe8cc);
+  border-color: #fab005;
+  box-shadow: 0 0 14px rgba(250, 176, 5, 0.3);
+}
+
+.mg-room-cell.active.rainbow {
+  background: linear-gradient(135deg, #ffd43b, #ff8787, #74c0fc);
+  border-color: #ffffff;
+  transform: scale(1.07);
+}
+
+.mg-scan-zone.flash {
+  background: rgba(255, 212, 59, 0.55);
+  border-color: #ffd43b;
+}
+
+.mg-belt-item.gold {
+  filter: drop-shadow(0 0 8px #ffd43b);
+}
+
+/* 新規Canvasミニゲーム＆ICモーダル用スタイル */
+.mg-game-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 3px solid #dee2e6;
+  background: #0f172a;
+  touch-action: none;
+}
+
+.mg-canvas-tip,
+.mg-train-status {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: #495057;
+  margin: 8px 0;
+}
+
+.mg-brake-btn {
+  width: 100%;
+  padding: 15px 12px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ff8787, #e03131);
+  color: #ffffff;
+  font-family: var(--font-pop);
+  font-size: 17px;
+  font-weight: 900;
+  box-shadow: 0 5px 0 #a61e1e;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mg-brake-btn.pressing {
+  background: linear-gradient(180deg, #ffa94d, #d9480f);
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #a61e1e;
+}
+
+.mg-hwy-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.mg-lane-btn {
+  padding: 14px 10px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #4dabf7, #1c7ed6);
+  color: #ffffff;
+  font-family: var(--font-pop);
+  font-size: 16px;
+  font-weight: 900;
+  box-shadow: 0 4px 0 #1864ab;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mg-lane-btn:active { transform: translateY(2px); }
+
+.mg-rank-badge {
+  display: inline-block;
+  padding: 6px 20px;
+  border-radius: 999px;
+  font-size: 20px;
+  font-weight: 900;
+  margin-bottom: 8px;
+  color: #ffffff;
+}
+.rank-S { background: linear-gradient(135deg, #fab005, #ff6b6b); box-shadow: 0 4px 14px rgba(250, 176, 5, 0.5); }
+.rank-A { background: linear-gradient(135deg, #20c997, #339af0); }
+.rank-B { background: #74c0fc; }
+.rank-C { background: #adb5bd; }
+
+.mg-badge-coin {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff3bf;
+  color: #8f4f00;
+}
+
+.mg-confetti {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  pointer-events: none;
+  animation: confettiFall 1.8s linear infinite;
+}
+
+@keyframes confettiFall {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(260px) rotate(520deg); opacity: 0; }
+}
+
+.ic-card { border-color: #20c997; }
+.elev-floor-btn.floor-drive   { background: #fff5f5; border-color: #ff8787; color: #c92a2a; }
+.elev-floor-btn.floor-hwygame { background: #e3fafc; border-color: #3bc9db; color: #0b7285; }
 
 /* 1. 小学校：さんすう黒板 */
 .mg-blackboard {

@@ -939,12 +939,27 @@
       g.add(b);
     });
 
-    KenSphere.placeOnSphere(g, dir, 0, 0);
+    // 公園ミニゲーム用の光るマーカーをすべり台前に設置
+    g.add(createActionRing(0xf783ac, 0, 3.5));
+
+    const basis = KenSphere.placeOnSphere(g, dir, 0, 0);
     scene.add(g);
 
     reg.addCircleCollider(dir, 1.6, 2.2, 'park-slide');
     reg.reserveSpot(dir, 7.6);
     reg.addLandmark(id, label, '🌳', dir, 12);
+
+    const entryDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 3.5).normalize();
+    reg.addInteractable({
+      id: 'mg-' + id,
+      type: 'minigame',
+      gameId: 'park',
+      label: label,
+      buttonText: '🫧 シャボン玉トランポリンであそぶ！',
+      theme: 'park',
+      dir: entryDir,
+      radius: 6.5
+    });
   }
 
   /**
@@ -993,7 +1008,7 @@
   }
 
   /**
-   * けんちゃん駅前の赤い郵便ポスト＆記念モニュメント
+   * けんちゃん駅前の赤い郵便ポスト＆ポップ自販機（ジュースでスピードUP！）
    */
   function buildStationPlazaProps(scene) {
     const dir = KenSphere.latLonToDir(11, 355);
@@ -1013,9 +1028,284 @@
     pSlot.position.set(0, 1.15, 0.26);
     g.add(pBody, pLeg, pSlot);
 
+    // 隣のポップなジュース自販機（押すとジュースが出てスピードUP！）
+    const vDrop = sphereDrop(1.6, 0.2);
+    const vend = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 1.9, 0.72),
+      new THREE.MeshStandardMaterial({ color: 0x339af0, roughness: 0.35 })
+    );
+    vend.position.set(1.6, 0.95 + vDrop, 0.2);
+    vend.castShadow = true;
+    const vWin = new THREE.Mesh(
+      new THREE.BoxGeometry(0.82, 0.85, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xfff3bf, emissive: 0xfff3bf, emissiveIntensity: 0.7 })
+    );
+    vWin.position.set(1.6, 1.28 + vDrop, 0.56);
+    const vSlot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.66, 0.24, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b })
+    );
+    vSlot.position.set(1.6, 0.35 + vDrop, 0.56);
+    g.add(vend, vWin, vSlot);
+
     KenSphere.placeOnSphere(g, dir, 0, 0.3);
     scene.add(g);
     reg.addCircleCollider(dir, 0.45, 1.5, 'post');
+    reg.addInteractable({
+      id: 'gimmick-vending',
+      type: 'vending',
+      label: '駅前じはんき',
+      buttonText: '🥤 ジュースを買う（スピードUP!）',
+      theme: 'conbini',
+      dir: dir,
+      radius: 4.5
+    });
+  }
+
+  /**
+   * ぽよん大ジャンプ台（乗るだけで空高くびよーん！）を構築
+   */
+  function buildJumpPads(scene) {
+    const padCoords = [
+      [7, 10],    // けんちゃん駅前広場ちかく
+      [20, 166],  // けんちゃん小学校ちかく
+      [50, 48],   // けんちゃん北公園ちかく
+      [-11, 351]  // ファミレス1ちかく
+    ];
+    const pads = [];
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x4dabf7, roughness: 0.4 });
+    const topMat = new THREE.MeshStandardMaterial({
+      color: 0xffd43b,
+      emissive: 0xfab005,
+      emissiveIntensity: 0.65,
+      roughness: 0.3
+    });
+
+    padCoords.forEach(([lat, lon]) => {
+      const dir = KenSphere.latLonToDir(lat, lon);
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.55, 0.28, 16), baseMat);
+      base.position.y = 0.14;
+      const spring = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.24, 16), topMat);
+      spring.position.y = 0.38;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.35, 0.08, 8, 24),
+        new THREE.MeshStandardMaterial({ color: 0xfff3bf, emissive: 0xffd43b, emissiveIntensity: 0.9 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.48;
+      g.add(base, spring, ring);
+
+      KenSphere.placeOnSphere(g, dir, 0, 0);
+      scene.add(g);
+      reg.reserveSpot(dir, 2.4);
+
+      pads.push({ dir, spring, ring, cooldown: 0 });
+    });
+
+    return pads;
+  }
+
+  /**
+   * 3D打ち上げ花火ランチャー＆パーティクルシステム（夜空や青空にドーン！と3連発）
+   */
+  function buildFireworkSystem(scene) {
+    const launcherCoords = [
+      { id: 'fw-plaza', label: '駅前はなび発射台', lat: 12, lon: 7 },
+      { id: 'fw-south', label: '南公園はなび発射台', lat: -48, lon: 140 }
+    ];
+    const fwMat = new THREE.MeshStandardMaterial({ color: 0xf783ac, roughness: 0.45 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, emissive: 0xfab005, emissiveIntensity: 0.7 });
+
+    launcherCoords.forEach((cfg) => {
+      const dir = KenSphere.latLonToDir(cfg.lat, cfg.lon);
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 1.1), fwMat);
+      box.position.y = 0.4;
+      const tube1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.4, 10), goldMat);
+      tube1.position.set(-0.22, 1.0, 0);
+      tube1.rotation.z = 0.14;
+      const tube2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.4, 10), goldMat);
+      tube2.position.set(0.22, 1.0, 0);
+      tube2.rotation.z = -0.14;
+      g.add(box, tube1, tube2);
+      g.add(createActionRing(0xf783ac, 0, 0));
+
+      KenSphere.placeOnSphere(g, dir, 0, 0);
+      scene.add(g);
+      reg.reserveSpot(dir, 2.5);
+      reg.addInteractable({
+        id: cfg.id,
+        type: 'firework',
+        label: cfg.label,
+        buttonText: '🎆 うちあげ花火を うちあげる！',
+        theme: 'park',
+        dir: dir,
+        radius: 4.8
+      });
+    });
+
+    // 打ち上げ花火パーティクル群
+    const activeBursts = [];
+    const sparkGeo = new THREE.SphereGeometry(0.26, 6, 6);
+    const burstColors = [0xff6b6b, 0xffd43b, 0x4dabf7, 0x38d9a9, 0xf783ac, 0xb197fc];
+
+    function launchAt(originDir) {
+      const up = originDir.clone().normalize();
+      const basis = KenSphere.buildTangentBasis(up, Math.random() * Math.PI * 2);
+
+      // 3発を時間差で打ち上げる
+      for (let shot = 0; shot < 3; shot++) {
+        const delay = shot * 0.42;
+        const offsetX = (shot - 1) * 4.5;
+        const center = up.clone().multiplyScalar(R + 17 + shot * 2.5)
+          .addScaledVector(basis.right, offsetX);
+        const col = burstColors[Math.floor(Math.random() * burstColors.length)];
+        const col2 = burstColors[Math.floor(Math.random() * burstColors.length)];
+
+        activeBursts.push({
+          delay: delay,
+          started: false,
+          age: 0,
+          maxAge: 1.9,
+          center: center,
+          up: up.clone(),
+          col1: col,
+          col2: col2,
+          particles: []
+        });
+      }
+      KenAudio.playFireworkLaunch();
+    }
+
+    function update(dt) {
+      for (let i = activeBursts.length - 1; i >= 0; i--) {
+        const b = activeBursts[i];
+        if (!b.started) {
+          b.delay -= dt;
+          if (b.delay <= 0) {
+            b.started = true;
+            KenAudio.playFireworkBoom();
+            for (let k = 0; k < 26; k++) {
+              const u = Math.random() * 2 - 1;
+              const th = Math.random() * Math.PI * 2;
+              const sq = Math.sqrt(1 - u * u);
+              const spd = 6.5 + Math.random() * 5.5;
+              const vel = new THREE.Vector3(sq * Math.cos(th), u, sq * Math.sin(th)).multiplyScalar(spd);
+              const mat = new THREE.MeshBasicMaterial({
+                color: k % 2 === 0 ? b.col1 : b.col2,
+                transparent: true,
+                opacity: 1
+              });
+              const m = new THREE.Mesh(sparkGeo, mat);
+              m.position.copy(b.center);
+              scene.add(m);
+              b.particles.push({ mesh: m, mat: mat, vel: vel });
+            }
+          }
+          continue;
+        }
+
+        b.age += dt;
+        const remain = Math.max(0, 1 - b.age / b.maxAge);
+        for (let k = 0; k < b.particles.length; k++) {
+          const p = b.particles[k];
+          p.vel.multiplyScalar(Math.pow(0.32, dt));
+          p.vel.addScaledVector(b.up, -3.5 * dt);
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.scale.setScalar(Math.max(0.1, remain * 1.2));
+          p.mat.opacity = remain;
+        }
+
+        if (b.age >= b.maxAge) {
+          b.particles.forEach((p) => {
+            scene.remove(p.mesh);
+            p.mat.dispose();
+          });
+          activeBursts.splice(i, 1);
+        }
+      }
+    }
+
+    return { launchAt, update };
+  }
+
+  /**
+   * 街じゅう＆高速道路上に浮かぶキラキラ「🪙 ほしコイン」（全24枚）を構築
+   */
+  function buildStarCoins(scene) {
+    const coins = [];
+    const coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.16, 14);
+    coinGeo.rotateX(Math.PI / 2);
+    const coinMat = new THREE.MeshStandardMaterial({
+      color: 0xffd43b,
+      emissive: 0xfab005,
+      emissiveIntensity: 0.75,
+      roughness: 0.2,
+      metalness: 0.55
+    });
+
+    // 1. 地上のコイン（16枚：駅前・お店・小学校・公園・住宅街）
+    const groundSpots = [
+      [8, 4], [11, 12], [13, 350], [18, 350], [-8, 352], [-14, 355],
+      [22, 176], [28, 180], [6, 180], [-14, 186],
+      [54, 44], [-52, 144], [32, 62], [4, 45], [-4, 135], [4, 225]
+    ];
+    groundSpots.forEach(([lat, lon], idx) => {
+      const dir = KenSphere.latLonToDir(lat, lon);
+      const mesh = new THREE.Mesh(coinGeo, coinMat);
+      KenSphere.placeOnSphere(mesh, dir, 1.05, 0);
+      scene.add(mesh);
+      coins.push({
+        mesh,
+        pos: mesh.position.clone(),
+        dir,
+        onHighway: false,
+        respawn: 0,
+        phase: idx * 0.5
+      });
+    });
+
+    // 2. 防音ガラス高速道路上のコイン（8枚：マイカーで走りながら連続ゲット！）
+    const hwyCircle = reg.highwayCircle;
+    for (let i = 0; i < 8; i++) {
+      const theta = (i / 8) * Math.PI * 2 + 0.18;
+      const lat = i % 2 === 0 ? 1.45 : -1.45;
+      const mesh = new THREE.Mesh(coinGeo, coinMat);
+      hwyCircle.placeAtAngle(mesh, theta, KenInfra.HWY_ALT + 1.15, lat, R);
+      scene.add(mesh);
+      coins.push({
+        mesh,
+        pos: mesh.position.clone(),
+        dir: mesh.position.clone().normalize(),
+        onHighway: true,
+        respawn: 0,
+        phase: i * 0.8
+      });
+    }
+
+    function update(dt, elapsed, playerWorldPos, onCollect) {
+      for (let i = 0; i < coins.length; i++) {
+        const c = coins[i];
+        if (c.respawn > 0) {
+          c.respawn -= dt;
+          if (c.respawn <= 0) {
+            c.mesh.visible = true;
+          }
+          continue;
+        }
+        // コインをくるくる回してキラキラ感演出
+        c.mesh.rotateY(dt * 2.4);
+        if (playerWorldPos && playerWorldPos.distanceTo(c.pos) < (c.onHighway ? 2.6 : 1.75)) {
+          c.mesh.visible = false;
+          c.respawn = 28; // 28秒後に復活して何度でも遊べる！
+          KenAudio.playCoin();
+          if (onCollect) onCollect(c);
+        }
+      }
+    }
+
+    return { coins, update };
   }
 
   /**
@@ -1044,6 +1334,11 @@
     buildPark(group, 'park-north', 'けんちゃん北公園', 56, 42);
     buildPark(group, 'park-south', 'けんちゃん南公園', -54, 146);
     buildStationPlazaProps(group);
+
+    // 街のわくわくギミック群（ぽよん大ジャンプ台・3D打ち上げ花火・ほしコイン24枚）
+    const jumpPads = buildJumpPads(group);
+    const fireworks = buildFireworkSystem(group);
+    const starCoins = buildStarCoins(group);
 
     // 2. ポップなビル群（駅前ビジネス＆カラフルタワーエリア中心に配置）
     const bldColors = [0x74c0fc, 0x63e6be, 0xffa8a8, 0xffec99, 0xd0bfff, 0xffc078, 0xa5d8ff, 0xf8f9fa];
@@ -1149,7 +1444,7 @@
 
     scene.add(group);
 
-    function update(dt, elapsed) {
+    function update(dt, elapsed, player, onCoinCollect) {
       for (let i = 0; i < animatedProps.length; i++) {
         const p = animatedProps[i];
         if (p.type === 'ring') {
@@ -1161,11 +1456,32 @@
           p.orb.scale.setScalar(1 + Math.sin(elapsed * 3.5 + p.phase) * 0.08);
         }
       }
+
+      // ジャンプ台判定（地上で乗ったら自動的に大ジャンプ！）
+      for (let i = 0; i < jumpPads.length; i++) {
+        const jp = jumpPads[i];
+        if (jp.cooldown > 0) jp.cooldown -= dt;
+        jp.ring.rotation.z = elapsed * 1.6 + i;
+        jp.spring.position.y = 0.38 + Math.sin(elapsed * 4.5 + i) * 0.05;
+        if (player && player.worldMode === 'planet' && !player.ridingTrain && jp.cooldown <= 0) {
+          if (player.altitude < 1.0 && KenSphere.arcDistance(player.up, jp.dir) < 1.55) {
+            jp.cooldown = 1.2;
+            player.superJump(19.5);
+          }
+        }
+      }
+
+      // 3D打ち上げ花火＆ほしコイン更新
+      fireworks.update(dt);
+      if (player) {
+        starCoins.update(dt, elapsed, player.getWorldPosition(), onCoinCollect);
+      }
     }
 
     return {
       group,
       update,
+      launchFireworks: fireworks.launchAt,
       elevators: {
         north: elevatorNorth,
         south: elevatorSouth

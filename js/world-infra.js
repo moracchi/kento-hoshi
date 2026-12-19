@@ -320,6 +320,17 @@
       // 駅の後ろ側の占有予約＆ランドマーク登録
       KenSphere.WorldRegistry.reserveSpot(stDir, 8.2);
       KenSphere.WorldRegistry.addLandmark(st.id, st.name, '🚉', stDir, 15);
+      // けんちゃん駅・しょうがっこうまえ駅のホームで総武線運転ミニゲームを遊べるように登録
+      KenSphere.WorldRegistry.addInteractable({
+        id: 'mg-train-' + st.id,
+        type: 'minigame',
+        gameId: 'train',
+        label: st.name,
+        buttonText: '🚃 総武線 ピタッとていしゃチャレンジ！',
+        theme: 'train',
+        dir: stDir,
+        radius: 6.2
+      });
     });
 
     // 6. 踏切（4か所：電車接近で遮断機＆警報灯が作動！）
@@ -943,7 +954,51 @@
       KenSphere.WorldRegistry.addCircleCollider(dir, 0.9, HWY_ALT, 'highway-pillar');
     }
 
-    // 7. 高速道路を走るポップな車たち（上り7台＋下り7台＝14台）
+    // 7. 高速道路IC（インターチェンジ×2か所：ランプスロープ＋ETC料金所＋マイカー発進所！）
+    const icConfigs = [
+      { id: 'ic-south', name: 'けんとみなみIC', theta: 2.68, side: 1 },
+      { id: 'ic-north', name: 'けんときたIC', theta: -0.58, side: 1 }
+    ];
+    const interchanges = [];
+    icConfigs.forEach((cfg) => {
+      const icObj = buildHighwayIC(cfg.name);
+      const basis = hwyCircle.placeAtAngle(icObj.group, cfg.theta, 0, 0, R);
+      hwyGroup.add(icObj.group);
+
+      // IC地上料金所（ローカル +X = 11.2, +Z = 3.2 付近）の球面方向を求める
+      const basePos = hwyCircle.pointAt(cfg.theta).multiplyScalar(R);
+      const entryDir = basePos.clone()
+        .addScaledVector(basis.xAxis, 11.2)
+        .addScaledVector(basis.fwd, 3.2)
+        .normalize();
+
+      KenSphere.WorldRegistry.reserveSpot(entryDir, 8.2);
+      KenSphere.WorldRegistry.addLandmark(cfg.id, cfg.name, '🛣️', entryDir, 14);
+      KenSphere.WorldRegistry.addInteractable({
+        id: 'act-' + cfg.id,
+        type: 'highway-ic',
+        icId: cfg.id,
+        theta: cfg.theta,
+        label: cfg.name,
+        buttonText: '🚗 ' + cfg.name + '（車で高速を走る！）',
+        theme: 'highway',
+        dir: entryDir,
+        radius: 7.4
+      });
+
+      interchanges.push({
+        id: cfg.id,
+        name: cfg.name,
+        theta: cfg.theta,
+        entryDir: entryDir,
+        forward: basis.fwd.clone(),
+        gateBar: icObj.gateBar,
+        ring: icObj.ring,
+        gem: icObj.gem
+      });
+    });
+
+    // 8. 高速道路を走るポップな車たち（上り7台＋下り7台＝14台）
     const carPalette = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x38d9a9, 0xf783ac, 0xff922b, 0x9775fa, 0xffffff];
     const vehicles = [];
     for (let i = 0; i < 14; i++) {
@@ -966,18 +1021,257 @@
 
     scene.add(hwyGroup);
 
-    function update(dt) {
+    function update(dt, elapsed, playerDir) {
       vehicles.forEach((v) => {
         v.theta = (v.theta + v.speed * dt + Math.PI * 2) % (Math.PI * 2);
         hwyCircle.placeAtAngle(v.mesh, v.theta, HWY_ALT + 0.08, v.lateralOffset, R);
       });
+      // ICのETCゲートバー開閉＆光るリング回転
+      interchanges.forEach((ic) => {
+        const near = playerDir ? KenSphere.arcDistance(playerDir, ic.entryDir) < 10 : false;
+        const targetRot = near ? Math.PI * 0.44 : 0;
+        ic.gateBar.rotation.z = THREE.MathUtils.lerp(ic.gateBar.rotation.z, targetRot, Math.min(1, dt * 6));
+        if (ic.ring) ic.ring.rotation.z = (elapsed || 0) * 1.5;
+        if (ic.gem) {
+          ic.gem.rotation.y = (elapsed || 0) * 2.2;
+          ic.gem.position.y = 0.85 + Math.sin((elapsed || 0) * 3) * 0.16;
+        }
+      });
+    }
+
+    /** 現在地 theta に最も近い IC を返す */
+    function findNearestIC(theta) {
+      let best = interchanges[0];
+      let bestD = Infinity;
+      interchanges.forEach((ic) => {
+        let d = Math.abs((theta - ic.theta) % (Math.PI * 2));
+        if (d > Math.PI) d = Math.PI * 2 - d;
+        if (d < bestD) {
+          bestD = d;
+          best = ic;
+        }
+      });
+      return best;
     }
 
     return {
       group: hwyGroup,
       update,
-      hwyCircle
+      hwyCircle,
+      vehicles,
+      interchanges,
+      findNearestIC
     };
+  }
+
+  /**
+   * 高速道路IC（ランプスロープ＋ETC料金所＋高速緑看板＋展示スポーツカー）
+   */
+  function buildHighwayIC(icName) {
+    const g = new THREE.Group();
+
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75 });
+    const blueMat = new THREE.MeshStandardMaterial({ color: 0x228be6, roughness: 0.45 });
+    const greenMat = new THREE.MeshStandardMaterial({ color: 0x2b8a3e, roughness: 0.45 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+
+    // 高架本線(x=3.4, y=6.2, z=-5.5)から地上料金所(x=10.8, y=0.1, z=2.5)へ降りる接続ランプスロープ
+    const steps = 8;
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const tm = (t0 + t1) * 0.5;
+      const sx = THREE.MathUtils.lerp(3.5, 10.6, tm);
+      const sz = THREE.MathUtils.lerp(-5.5, 2.2, tm);
+      const drop = Math.sqrt(Math.max(1, R * R - (sx * sx + sz * sz))) - R;
+      const sy = THREE.MathUtils.lerp(HWY_ALT - 0.1, 0.12, tm) + drop;
+
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.42, 1.9), roadMat);
+      seg.position.set(sx, sy, sz);
+      seg.rotation.y = Math.atan2(7.1, 7.7);
+      seg.rotation.x = 0.52;
+      seg.castShadow = true;
+      seg.receiveShadow = true;
+      g.add(seg);
+
+      // ランプを支える細めの支柱（途中3本）
+      if (i === 2 || i === 4 || i === 6) {
+        const h = Math.max(0.6, sy - drop);
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, h, 8), concreteMat);
+        p.position.set(sx, drop + h * 0.5, sz);
+        g.add(p);
+      }
+    }
+
+    // 地上ETC料金所エリア（中心 x=11.0, z=3.2）
+    const cx = 11.0;
+    const cz = 3.2;
+    const cDrop = Math.sqrt(Math.max(1, R * R - (cx * cx + cz * cz))) - R;
+
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.25, 6.2), roadMat);
+    plaza.position.set(cx, cDrop + 0.05, cz);
+    plaza.receiveShadow = true;
+    g.add(plaza);
+
+    // 料金所キャノピー（白い屋根＋ETCブルー帯）
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.45, 2.8), whiteMat);
+    roof.position.set(cx, cDrop + 3.7, cz - 0.3);
+    roof.castShadow = true;
+    g.add(roof);
+
+    const etcBand = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.32, 2.9), blueMat);
+    etcBand.position.set(cx, cDrop + 3.45, cz - 0.3);
+    g.add(etcBand);
+
+    // 料金所ブース柱（左右）
+    [-2.2, 2.2].forEach((ox) => {
+      const booth = new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.4, 2.0), concreteMat);
+      booth.position.set(cx + ox, cDrop + 1.7, cz - 0.3);
+      booth.castShadow = true;
+      g.add(booth);
+    });
+
+    // 緑の高速道路IC標識看板「🛣️ けんとIC / ETC専用」
+    const signTex = KenTextures.createSignTexture({
+      width: 512,
+      height: 150,
+      bg: '#2b8a3e',
+      border: '#ffffff',
+      fg: '#ffffff',
+      text: '🛣️ ' + icName,
+      subText: 'ETC マイカー高速ドライブ',
+      subFg: '#fff3bf',
+      fontSize: 40,
+      subFontSize: 22
+    });
+    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 });
+    KenSphere.WorldRegistry.registerNightEmissive(signMat, 0xd8f5a2, 0.85);
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.35, 0.22), [
+      greenMat, greenMat, greenMat, greenMat, signMat, signMat
+    ]);
+    signBoard.position.set(cx, cDrop + 4.75, cz - 0.3);
+    g.add(signBoard);
+
+    // ETC開閉ゲートバー
+    const gatePivot = new THREE.Group();
+    gatePivot.position.set(cx - 1.55, cDrop + 1.05, cz - 0.2);
+    const gBar = new THREE.Mesh(
+      new THREE.BoxGeometry(2.9, 0.12, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xffd43b })
+    );
+    gBar.position.x = 1.45;
+    gatePivot.add(gBar);
+    g.add(gatePivot);
+
+    // IC横にピカピカの赤いスポーツカーを展示（ここで乗れるのが一目で分かる！）
+    const demoCar = buildPlayerSportsCar();
+    demoCar.group.position.set(cx + 3.6, cDrop + 0.08, cz + 0.8);
+    demoCar.group.rotation.y = -0.5;
+    g.add(demoCar.group);
+
+    // 入口の光るリングマーカー
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0x38d9a9,
+      emissive: 0x20c997,
+      emissiveIntensity: 0.9,
+      transparent: true,
+      opacity: 0.88
+    });
+    const ringHolder = new THREE.Group();
+    ringHolder.position.set(cx, cDrop + 0.22, cz + 1.6);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.1, 8, 24), ringMat);
+    ring.rotation.x = Math.PI / 2;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), ringMat);
+    gem.position.y = 0.85;
+    ringHolder.add(ring, gem);
+    g.add(ringHolder);
+
+    return { group: g, gateBar: gatePivot, ring: ring, gem: gem };
+  }
+
+  /**
+   * プレイヤーが運転できる真っ赤なポップ・オープンカー（ターボ炎付き！）
+   */
+  function buildPlayerSportsCar() {
+    const g = new THREE.Group();
+
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xfa5252, roughness: 0.3, metalness: 0.25 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.8 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xa5d8ff, transparent: true, opacity: 0.65, roughness: 0.15 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+    const wheelRimMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, metalness: 0.4, roughness: 0.35 });
+
+    // シャーシ本体
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.58, 3.2), redMat);
+    chassis.position.set(0, 0.54, 0);
+    chassis.castShadow = true;
+    g.add(chassis);
+
+    // 白いレーシングストライプ
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 3.22), whiteMat);
+    stripe.position.set(0, 0.55, 0);
+    g.add(stripe);
+
+    // オープンカーの座席＆背もたれ
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.45, 0.95), seatMat);
+    seat.position.set(0, 0.78, -0.35);
+    g.add(seat);
+
+    // フロントガラス
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 0.08), glassMat);
+    wind.position.set(0, 1.05, 0.42);
+    wind.rotation.x = -0.45;
+    g.add(wind);
+
+    // リアウイング（スポイラー）
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.12, 0.38), whiteMat);
+    wing.position.set(0, 1.12, -1.42);
+    g.add(wing);
+    [-0.55, 0.55].forEach((wx) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.18), redMat);
+      leg.position.set(wx, 0.94, -1.42);
+      g.add(leg);
+    });
+
+    // タイヤ4本＋黄色ホイール
+    [[-0.86, 0.95], [0.86, 0.95], [-0.86, -0.95], [0.86, -0.95]].forEach(([tx, tz]) => {
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10), tireMat);
+      tire.rotation.z = Math.PI / 2;
+      tire.position.set(tx, 0.34, tz);
+      g.add(tire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.26, 8), wheelRimMat);
+      rim.rotation.z = Math.PI / 2;
+      rim.position.set(tx, 0.34, tz);
+      g.add(rim);
+    });
+
+    // ヘッドライト＆テールライト
+    const hlMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff9db, emissiveIntensity: 1.2 });
+    const tlMat = new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xff1744, emissiveIntensity: 1.2 });
+    [-0.52, 0.52].forEach((lx) => {
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), hlMat);
+      hl.position.set(lx, 0.62, 1.58);
+      g.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), tlMat);
+      tl.position.set(lx, 0.62, -1.61);
+      g.add(tl);
+    });
+
+    // ターボ時の青いブースター炎（通常は非表示）
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0x4dabf7, transparent: true, opacity: 0.85 });
+    const flames = [];
+    [-0.35, 0.35].forEach((fx) => {
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.95, 8), flameMat);
+      fl.rotation.x = -Math.PI / 2;
+      fl.position.set(fx, 0.44, -2.05);
+      fl.visible = false;
+      g.add(fl);
+      flames.push(fl);
+    });
+
+    return { group: g, flames };
   }
 
   /** 高速道路を走るポップな車・トラックの3Dモデル */
@@ -1069,6 +1363,7 @@
     buildPlanetBody,
     buildClouds,
     buildSobuLine,
-    buildSoundproofHighway
+    buildSoundproofHighway,
+    buildPlayerSportsCar
   };
 })(window);

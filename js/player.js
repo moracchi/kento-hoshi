@@ -166,9 +166,25 @@
       this.dropShadow = new THREE.Mesh(shadowGeo, this.dropShadowMat);
       scene.add(this.dropShadow);
 
-      // ワールドモード：'planet'（球面歩行） / 'secret-base'（星の中心フラット歩行）
+      // 高速道路ドライブ用マイカー（真っ赤なスポーツオープンカー）
+      this.carObj = KenInfra.buildPlayerSportsCar();
+      this.carObj.group.visible = false;
+      scene.add(this.carObj.group);
+
+      // ワールドモード：'planet'（球面歩行） / 'secret-base'（中心ひみつきち） / 'highway-drive'（高速ドライブ）
       this.worldMode = 'planet';
       this.basePos = new THREE.Vector3(0, -3.5, -5.2);
+      this.boostTimer = 0; // 自販機ジュースのスピードブースト残り秒数
+
+      // 高速ドライブ状態
+      this.driveHwy = null;
+      this.driveTheta = 0;
+      this.driveLateral = 1.55;
+      this.driveSpeed = 0;
+      this.driveHopY = 0;
+      this.driveHopVel = 0;
+      this.driveSteer = 0;
+      this.driveBumpCooldown = 0;
 
       // 初期位置：けんちゃん駅前広場（駅ホーム・総武線・コンビニ・ビルが一望できる場所！）
       this.up = KenSphere.latLonToDir(9.5, 0);
@@ -247,9 +263,68 @@
       this.camPitch = THREE.MathUtils.clamp(this.camPitch + deltaRad, minP, maxP);
     }
 
+    /** 地上ジャンプ台からの大ジャンプ！ */
+    superJump(power) {
+      if (this.ridingTrain || this.worldMode === 'highway-drive') return;
+      this.velY = power || 19.5;
+      this.grounded = false;
+      this.squash = 1.35;
+      KenAudio.playSuperJump();
+    }
+
+    /** ジュースブーストを発動（10秒間スピードアップ） */
+    activateSpeedBoost(seconds) {
+      this.boostTimer = Math.max(this.boostTimer, seconds || 10);
+    }
+
+    /** マイカーで防音ガラス高速道路ドライブを開始！ */
+    enterHighwayDrive(hwyObj, startTheta) {
+      this.ridingTrain = null;
+      this.worldMode = 'highway-drive';
+      this.driveHwy = hwyObj;
+      this.driveTheta = startTheta || 0;
+      this.driveLateral = 1.45;
+      this.driveSpeed = 16; // 気持ちよく自動発進！
+      this.driveHopY = 0;
+      this.driveHopVel = 0;
+      this.driveSteer = 0;
+      this.driveBumpCooldown = 0;
+      this.carObj.group.visible = true;
+      this.dropShadow.visible = false;
+      this.camPitch = 0.24;
+      this._syncHighwayTransform();
+      KenAudio.playCarStart();
+    }
+
+    /** マイカー高速ドライブを終了し、最寄りICの地上へ降りる */
+    exitHighwayDrive() {
+      if (this.worldMode !== 'highway-drive' || !this.driveHwy) return null;
+      const ic = this.driveHwy.findNearestIC(this.driveTheta);
+      this.carObj.group.visible = false;
+      this.carObj.flames.forEach((f) => { f.visible = false; });
+      this.worldMode = 'planet';
+      this.driveSpeed = 0;
+      this.teleportToPlanet(ic.entryDir, ic.forward);
+      KenAudio.playTrainExit();
+      return ic;
+    }
+
+    /** 現在の時速（km/h 演出値）を返す */
+    getDriveKmh() {
+      return Math.round(Math.abs(this.driveSpeed) * 3.1);
+    }
+
     /** ジャンプを発動 */
     jump() {
       if (this.ridingTrain) return false;
+      if (this.worldMode === 'highway-drive') {
+        if (this.driveHopY <= 0.05) {
+          this.driveHopVel = 9.8;
+          KenAudio.playJump();
+          return true;
+        }
+        return false;
+      }
       if (this.grounded) {
         this.velY = JUMP_VEL;
         this.grounded = false;
@@ -301,6 +376,82 @@
      * input: { moveX, moveZ, dash }
      */
     update(dt, input, cameraMode, secretBase) {
+      if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
+
+      // マイカーでの防音ガラス高速道路ドライブモード！
+      if (this.worldMode === 'highway-drive' && this.driveHwy) {
+        const isTurbo = !!input.dash;
+        const maxSpd = isTurbo ? 45 : 31;
+        const accel = isTurbo ? 28 : 19;
+
+        if (input.moveZ > 0.08) {
+          this.driveSpeed += accel * input.moveZ * dt;
+        } else if (input.moveZ < -0.08) {
+          this.driveSpeed += 26 * input.moveZ * dt;
+        } else {
+          // 入力を離すとゆるやかに減速（惰性で気持ちよく流れる）
+          this.driveSpeed *= Math.pow(0.55, dt);
+          if (Math.abs(this.driveSpeed) < 0.25) this.driveSpeed = 0;
+        }
+        this.driveSpeed = THREE.MathUtils.clamp(this.driveSpeed, -10, maxSpd);
+
+        // 左右ハンドル（画面右 = -xAxis なので -input.moveX で右車線へ）
+        const steerInput = -input.moveX;
+        const steerSpeed = 6.2;
+        this.driveLateral = THREE.MathUtils.clamp(
+          this.driveLateral + steerInput * steerSpeed * dt,
+          -2.25,
+          2.25
+        );
+        this.driveSteer = THREE.MathUtils.lerp(this.driveSteer, steerInput, Math.min(1, dt * 10));
+
+        // 球面高架上の角度進行
+        const angVel = this.driveSpeed / (R + KenInfra.HWY_ALT);
+        this.driveTheta = (this.driveTheta + angVel * dt + Math.PI * 2) % (Math.PI * 2);
+
+        // 車ホップ（ジャンプ）物理
+        if (this.driveHopY > 0 || this.driveHopVel > 0) {
+          this.driveHopVel -= 26 * dt;
+          this.driveHopY += this.driveHopVel * dt;
+          if (this.driveHopY <= 0) {
+            this.driveHopY = 0;
+            this.driveHopVel = 0;
+          }
+        }
+
+        // AI走行車との軽いバウンス接触判定（ホップで飛び越え可能！）
+        if (this.driveBumpCooldown > 0) this.driveBumpCooldown -= dt;
+        if (this.driveBumpCooldown <= 0 && this.driveHopY < 1.15) {
+          const list = this.driveHwy.vehicles || [];
+          for (let i = 0; i < list.length; i++) {
+            const v = list[i];
+            let dAng = Math.abs((this.driveTheta - v.theta) % (Math.PI * 2));
+            if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
+            const arcD = dAng * (R + KenInfra.HWY_ALT);
+            if (arcD < 2.85 && Math.abs(this.driveLateral - v.lateralOffset) < 1.3) {
+              this.driveHopVel = 6.2;
+              this.driveSpeed *= 0.55;
+              this.driveBumpCooldown = 0.7;
+              KenAudio.playBoing();
+              break;
+            }
+          }
+        }
+
+        // ターボ炎エフェクト
+        const showFlame = isTurbo && this.driveSpeed > 14;
+        this.carObj.flames.forEach((fl) => {
+          fl.visible = showFlame;
+          if (showFlame) {
+            fl.scale.set(1, 0.8 + Math.random() * 0.55, 1);
+          }
+        });
+
+        this.mesh.visible = cameraMode !== 'first';
+        this._syncHighwayTransform();
+        return;
+      }
+
       // 星の中心「ひみつきち」フラット床モードの歩行処理
       if (this.worldMode === 'secret-base') {
         this.mesh.visible = cameraMode !== 'first';
@@ -389,7 +540,8 @@
       if (isMoving) {
         const moveMag = Math.min(1, moveLen);
         const moveDir = moveVec.clone().normalize();
-        const speed = (input.dash ? DASH_SPEED : WALK_SPEED) * moveMag;
+        const boostMult = this.boostTimer > 0 ? 1.38 : 1.0;
+        const speed = (input.dash ? DASH_SPEED : WALK_SPEED) * boostMult * moveMag;
         const ds = speed * dt;
 
         // 球面上の大円平行移動（ジンバルロック完全ゼロ！）
@@ -506,10 +658,39 @@
       this.dropShadowMat.opacity = Math.max(0.1, 0.34 - hDiff * 0.1);
     }
 
+    /** 高速ドライブ中のマイカー・けんちゃん・カメラ基準軸を同期 */
+    _syncHighwayTransform() {
+      const hwyC = this.driveHwy.hwyCircle;
+      const alt = KenInfra.HWY_ALT + 0.08 + this.driveHopY;
+      const basis = hwyC.placeAtAngle(this.carObj.group, this.driveTheta, alt, this.driveLateral, R);
+
+      // ステアリングに応じて車体を少し傾けてレーシング感を演出
+      const qSteer = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.driveSteer * 0.16);
+      this.carObj.group.quaternion.multiply(qSteer);
+
+      this.up.copy(basis.up);
+      this.facing.copy(basis.fwd);
+      this.camForward.copy(basis.fwd);
+      this.altitude = alt;
+
+      // けんちゃんをオープンカーの運転席に乗せる
+      this.mesh.position.copy(this.carObj.group.position)
+        .addScaledVector(basis.up, 0.45)
+        .addScaledVector(basis.fwd, -0.3);
+      this.mesh.quaternion.copy(this.carObj.group.quaternion);
+      this.parts.legL.rotation.x = -1.2;
+      this.parts.legR.rotation.x = -1.2;
+      this.parts.armL.rotation.x = -0.95;
+      this.parts.armR.rotation.x = -0.95;
+    }
+
     /** 現在のワールド3D座標（足元） */
     getWorldPosition() {
       if (this.worldMode === 'secret-base') {
         return new THREE.Vector3(this.basePos.x, this.basePos.y + this.altitude, this.basePos.z);
+      }
+      if (this.worldMode === 'highway-drive' && this.carObj) {
+        return this.carObj.group.position.clone();
       }
       return this.up.clone().multiplyScalar(R + this.altitude);
     }

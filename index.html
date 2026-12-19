@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -30,10 +30,10 @@
         ふしぎで ポップな まるい星を じゆうに 歩こう！
       </p>
       <div class="title-chips">
-        <span class="chip chip-yellow">🚃 総武線にのれる</span>
-        <span class="chip chip-blue">🛗 エレベーター＆ひみつきち</span>
-        <span class="chip chip-pink">🎮 5つのミニゲーム</span>
-        <span class="chip chip-purple">🛣️ 防音ガラス高速</span>
+        <span class="chip chip-yellow">🚃 総武線＆駅ゲーム</span>
+        <span class="chip chip-blue">🚗 高速IC＆マイカー爆走</span>
+        <span class="chip chip-pink">🎮 全8種ミニゲーム</span>
+        <span class="chip chip-purple">🛗 地中貫通ひみつきち</span>
       </div>
       <button id="btnStart" class="btn-start">
         <span>🚶 ほしへ しゅっぱつ！</span>
@@ -62,13 +62,18 @@
 
       <!-- マイクラ風のリアルタイム座標表示 -->
       <div id="coordsBox" class="coords-box" aria-label="現在座標">位置: 57, 10, 0</div>
+
+      <!-- 高速ドライブ中スピードメーター -->
+      <div id="speedoBox" class="speedo-box hidden">🚗 0 km/h</div>
     </div>
 
     <!-- 右上：ツールボタン群 -->
     <div class="hud-top-right">
       <button id="btnMap" class="hud-btn btn-star-chip" title="スポット＆スターてちょう">
         <span>⭐</span>
-        <span id="starCountLabel">0/5</span>
+        <span id="starCountLabel">0/8</span>
+        <span class="coin-sep">🪙</span>
+        <span id="coinCountLabel">0</span>
       </button>
       <button id="btnTime" class="hud-btn" title="時間（ひる・ゆう・よる）をきりかえ [T]">
         <span id="timeIcon">☀️</span>
@@ -151,11 +156,11 @@
         <div class="help-section">
           <h3>🗺️ 星のみどころ＆あそび</h3>
           <ul class="spot-list">
-            <li><strong>🛗 ほしエレベーター</strong>：星を貫通して<strong>うらがわ</strong>や<strong>星の中心のひみつきち</strong>へ行けるよ！</li>
-            <li><strong>🎮 5つのミニゲーム</strong>：光るリングのある小学校・ファミレス・けんちゃん家・コンビニ・ひみつきちで遊んで⭐を集めよう</li>
+            <li><strong>🚗 高速道路IC＆マイカー</strong>：みなみIC・きたICから赤いオープンカーで防音ガラス高速道路を爆走できるよ！</li>
+            <li><strong>🎮 全8種のミニゲーム</strong>：小学校・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
+            <li><strong>🛗 ほしエレベーター</strong>：地層や鉱石を眺めながら星の中心ひみつきちやうらがわへ行けるよ</li>
+            <li><strong>🎆 街のギミック</strong>：ぽよん大ジャンプ台・打ち上げ花火・ほしコイン・スピードUP自販機を探してみてね</li>
             <li><strong>🚃 黄色い総武線</strong>：星をぐるっと1周！駅や線路ちかくで乗れるよ</li>
-            <li><strong>🛣️ 防音ガラス高速道路</strong>：透明な防音壁の中を車がビュンビュン走る！</li>
-            <li><strong>⭐ 右上のスター手帳</strong>：タップすると全スポットの距離と方角ガイドを選べるよ</li>
           </ul>
         </div>
       </div>
@@ -222,6 +227,35 @@
     </div>
   </div>
 
+  <!-- 🛣️ 高速道路IC選択モーダル（3Dマイカー高速ドライブ or ターボミニゲーム） -->
+  <div id="icModal" class="modal-backdrop hidden">
+    <div class="modal-card ic-card">
+      <div class="modal-head">
+        <h2 id="icModalTitle">🛣️ けんとIC（高速道路入口）</h2>
+        <button id="btnCloseIc" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <p class="elev-desc">防音ガラスの高速道路へ ようこそ！ どっちであそぶ？</p>
+      <div class="elev-floors">
+        <button id="btnStartFreeDrive" class="elev-floor-btn floor-drive">
+          <span class="ef-icon">🚗</span>
+          <span class="ef-info">
+            <strong>マイカーで高速道路を走る！（3D）</strong>
+            <small>スティックでアクセル＆車線変更！💨ターボ＆⬆️ジャンプもできるよ</small>
+          </span>
+          <span class="ef-tag">フリー</span>
+        </button>
+        <button id="btnStartHwyGame" class="elev-floor-btn floor-hwygame">
+          <span class="ef-icon">🏁</span>
+          <span class="ef-info">
+            <strong>防音ガラス高速 ターボドライブ！</strong>
+            <small>3車線レーシングミニゲームで ⭐スターをゲットしよう！</small>
+          </span>
+          <span class="ef-tag">ミニゲーム</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 🎮 ミニゲーム共通モーダル -->
   <div id="minigameModal" class="modal-backdrop hidden">
     <div class="modal-card mg-card">
@@ -236,6 +270,7 @@
         <span id="mgTimer" class="mg-pill pill-time">⏱️ 30びょう</span>
         <span id="mgScore" class="mg-pill pill-score">0てん</span>
         <span id="mgGoal" class="mg-pill pill-goal">★クリア：5</span>
+        <span id="mgComboBadge" class="mg-combo-badge hidden"></span>
       </div>
       <div id="mgStage" class="mg-stage"></div>
     </div>
@@ -266,14 +301,14 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=6"></script>
-  <script src="js/textures.js?v=6"></script>
-  <script src="js/audio.js?v=6"></script>
-  <script src="js/world-infra.js?v=6"></script>
-  <script src="js/world-buildings.js?v=6"></script>
-  <script src="js/secret-base.js?v=6"></script>
-  <script src="js/minigames.js?v=6"></script>
-  <script src="js/player.js?v=6"></script>
-  <script src="js/main.js?v=6"></script>
+  <script src="js/math-sphere.js?v=7"></script>
+  <script src="js/textures.js?v=7"></script>
+  <script src="js/audio.js?v=7"></script>
+  <script src="js/world-infra.js?v=7"></script>
+  <script src="js/world-buildings.js?v=7"></script>
+  <script src="js/secret-base.js?v=7"></script>
+  <script src="js/minigames.js?v=7"></script>
+  <script src="js/player.js?v=7"></script>
+  <script src="js/main.js?v=7"></script>
 </body>
 </html>

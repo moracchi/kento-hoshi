@@ -39,33 +39,42 @@
     ctx.fillText('🏆 けんと星 ひみつきち ボード', w / 2, 54);
 
     const clearedCount = stats ? stats.clearedCount : 0;
+    const totalCount = stats ? stats.total : 8;
+    const coinCount = stats ? (stats.coins || 0) : 0;
     ctx.fillStyle = '#74c0fc';
-    ctx.font = '900 26px "M PLUS Rounded 1c", sans-serif';
-    ctx.fillText('あつめたスター： ' + '⭐'.repeat(clearedCount) + '☆'.repeat(5 - clearedCount) + ' (' + clearedCount + '/5)', w / 2, 98);
+    ctx.font = '900 22px "M PLUS Rounded 1c", sans-serif';
+    ctx.fillText('⭐ ' + clearedCount + '/' + totalCount + '   🪙 ほしコイン：' + coinCount + 'まい', w / 2, 92);
 
     const rows = [
-      { id: 'school', label: '🏫 小学校 さんすう', unit: 'もん' },
-      { id: 'famires', label: '🍔 ファミレス 配膳', unit: 'くみ' },
-      { id: 'house', label: '🏠 けんちゃん家 片づけ', unit: 'てん' },
-      { id: 'conbini', label: '🏪 コンビニ レジうち', unit: 'こ' },
-      { id: 'core', label: '✨ ひみつきち 防衛', unit: 'こ' }
+      { id: 'school', label: '🏫 小学校', unit: 'てん' },
+      { id: 'famires', label: '🍔 ファミレス', unit: 'てん' },
+      { id: 'house', label: '🏠 けんちゃん家', unit: 'てん' },
+      { id: 'conbini', label: '🏪 コンビニ', unit: 'てん' },
+      { id: 'core', label: '✨ ひみつきち', unit: 'てん' },
+      { id: 'train', label: '🚃 総武線ていしゃ', unit: 'てん' },
+      { id: 'park', label: '🫧 公園ジャンプ', unit: 'てん' },
+      { id: 'highway', label: '🛣️ 高速ドライブ', unit: 'てん' }
     ];
 
-    ctx.textAlign = 'left';
+    // 2列×4行で8種のミニゲーム成績をきれいに一覧表示
     rows.forEach((r, idx) => {
-      const y = 148 + idx * 44;
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const bx = 24 + col * 300;
+      const by = 118 + row * 64;
       const rec = stats && stats.games && stats.games[r.id] ? stats.games[r.id] : { best: 0, cleared: false };
-      ctx.fillStyle = rec.cleared ? 'rgba(56, 217, 169, 0.22)' : 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(28, y - 26, w - 56, 36);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif';
-      ctx.fillText(r.label, 42, y);
+      ctx.fillStyle = rec.cleared ? 'rgba(56, 217, 169, 0.24)' : 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(bx, by, 288, 52);
 
-      ctx.textAlign = 'right';
-      ctx.fillStyle = rec.cleared ? '#ffd43b' : '#94a3b8';
-      ctx.fillText((rec.cleared ? '⭐ ' : '') + 'ベスト ' + rec.best + r.unit, w - 42, y);
       ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 18px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillText((rec.cleared ? '⭐ ' : '☆ ') + r.label, bx + 10, by + 23);
+
+      ctx.fillStyle = rec.cleared ? '#ffd43b' : '#94a3b8';
+      ctx.font = '800 15px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillText('ベスト：' + rec.best + r.unit, bx + 14, by + 44);
     });
   }
 

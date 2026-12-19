@@ -40,9 +40,11 @@
   const compassArrow = document.getElementById('compassArrow');
   const compassTarget = document.getElementById('compassTarget');
   const coordsBox = document.getElementById('coordsBox');
+  const speedoBox = document.getElementById('speedoBox');
 
   const btnMap = document.getElementById('btnMap');
   const starCountLabel = document.getElementById('starCountLabel');
+  const coinCountLabel = document.getElementById('coinCountLabel');
 
   const btnTime = document.getElementById('btnTime');
   const timeIconEl = document.getElementById('timeIcon');
@@ -88,6 +90,13 @@
   const elevRideDepth = document.getElementById('elevRideDepth');
   const elevProgressBar = document.getElementById('elevProgressBar');
   const elevCabinDot = document.getElementById('elevCabinDot');
+
+  // 高速道路IC選択モーダル
+  const icModal = document.getElementById('icModal');
+  const icModalTitle = document.getElementById('icModalTitle');
+  const btnCloseIc = document.getElementById('btnCloseIc');
+  const btnStartFreeDrive = document.getElementById('btnStartFreeDrive');
+  const btnStartHwyGame = document.getElementById('btnStartHwyGame');
 
   // スポット＆スター手帳モーダル
   const mapModal = document.getElementById('mapModal');
@@ -195,10 +204,49 @@
     if (starCountLabel) {
       starCountLabel.textContent = stats.clearedCount + '/' + stats.total;
     }
+    if (coinCountLabel) {
+      coinCountLabel.textContent = String(stats.coins || 0);
+    }
     secretBase.refreshBoard(stats);
   }
   miniGames.onProgressChange = syncStarUI;
   syncStarUI(miniGames.getStats());
+
+  /* ---------- 高速道路IC選択モーダル操作 ---------- */
+  let activeIcSpot = null;
+
+  function openIcModal(spot) {
+    KenAudio.unlock();
+    KenAudio.playClick();
+    activeIcSpot = spot;
+    if (icModalTitle) icModalTitle.textContent = '🛣️ ' + (spot.label || 'けんとIC');
+    if (icModal) icModal.classList.remove('hidden');
+  }
+
+  if (btnCloseIc) btnCloseIc.addEventListener('click', () => icModal.classList.add('hidden'));
+  if (icModal) {
+    icModal.addEventListener('click', (e) => {
+      if (e.target === icModal) icModal.classList.add('hidden');
+    });
+  }
+  if (btnStartFreeDrive) {
+    btnStartFreeDrive.addEventListener('click', () => {
+      KenAudio.unlock();
+      icModal.classList.add('hidden');
+      const theta = activeIcSpot ? activeIcSpot.theta : 2.68;
+      player.enterHighwayDrive(highway, theta);
+      camInitialized = false;
+      showAnnounce('🚗 防音ガラス高速ドライブ スタート！ 💨でターボ・⬆️でホップ！');
+    });
+  }
+  if (btnStartHwyGame) {
+    btnStartHwyGame.addEventListener('click', () => {
+      KenAudio.unlock();
+      KenAudio.playClick();
+      icModal.classList.add('hidden');
+      miniGames.open('highway');
+    });
+  }
 
   /* ---------- エレベーター地中もぐり状態（applyTimeVisuals より前に初期化） ---------- */
   let currentElevatorOrigin = 'north';
@@ -403,7 +451,7 @@
     KenAudio.unlock();
     KenAudio.playClick();
     const stats = miniGames.getStats();
-    mapStarSummary.textContent = '⭐ あつめたスター：' + stats.clearedCount + ' / ' + stats.total;
+    mapStarSummary.textContent = '⭐ スター：' + stats.clearedCount + ' / ' + stats.total + '　🪙 コイン：' + stats.coins + 'まい';
 
     // ミニゲーム成績一覧
     const gameMeta = KenMiniGames.GAME_META;
@@ -670,6 +718,7 @@
       isElevatorTraveling ||
       miniGames.active ||
       !elevatorModal.classList.contains('hidden') ||
+      (icModal && !icModal.classList.contains('hidden')) ||
       !mapModal.classList.contains('hidden') ||
       !helpModal.classList.contains('hidden')
     );
@@ -690,6 +739,7 @@
     if (e.code === 'Escape') {
       helpModal.classList.add('hidden');
       elevatorModal.classList.add('hidden');
+      if (icModal) icModal.classList.add('hidden');
       mapModal.classList.add('hidden');
       if (miniGames.active) miniGames.close();
       return;
@@ -891,6 +941,13 @@
   btnTrainAction.addEventListener('click', handleTrainAction);
 
   function triggerSpotAction() {
+    if (player.worldMode === 'highway-drive') {
+      KenAudio.unlock();
+      const ic = player.exitHighwayDrive();
+      camInitialized = false;
+      showAnnounce('🛣️ ' + (ic ? ic.name : 'IC') + 'で 車からおりたよ！');
+      return;
+    }
     if (!nearestSpotCache || player.ridingTrain) return;
     KenAudio.unlock();
     const sp = nearestSpotCache;
@@ -901,6 +958,18 @@
     } else if (sp.type === 'elevator') {
       resetJoystick({});
       openElevatorModal(sp.side);
+    } else if (sp.type === 'highway-ic') {
+      resetJoystick({});
+      openIcModal(sp);
+    } else if (sp.type === 'firework') {
+      buildings.launchFireworks(sp.dir);
+      showAnnounce('🎆 けんと星の空に はなびを 3れんぱつ打ち上げたよ！');
+    } else if (sp.type === 'vending') {
+      KenAudio.playVending();
+      const drinks = ['🌽 あったかコーンスープ', '🍈 メロンソーダ', '🍊 みかんジュース'];
+      const picked = drinks[Math.floor(Math.random() * drinks.length)];
+      player.activateSpeedBoost(10);
+      showAnnounce('🥤 ' + picked + 'をのんだ！ 10びょう間 スピードUP!!');
     } else if (sp.type === 'base-theme') {
       KenAudio.playTimeShift();
       const name = secretBase.cycleTheme();
@@ -942,6 +1011,28 @@
     if (coordsBox) {
       const p = player.getWorldPosition();
       coordsBox.textContent = '位置: ' + Math.round(p.x) + ', ' + Math.round(p.y) + ', ' + Math.round(p.z);
+    }
+
+    // スピードメーター表示制御（高速ドライブ中のみ表示）
+    if (speedoBox) {
+      if (player.worldMode === 'highway-drive') {
+        speedoBox.classList.remove('hidden');
+        speedoBox.textContent = '🚗 ' + player.getDriveKmh() + ' km/h';
+      } else {
+        speedoBox.classList.add('hidden');
+      }
+    }
+
+    // 高速道路ドライブ中の HUD
+    if (player.worldMode === 'highway-drive') {
+      areaIconEl.textContent = '🚗';
+      areaNameEl.textContent = '防音ガラス高速 ドライブ中！';
+      compassTarget.textContent = '🪙 コインをあつめて ほしを1周しよう！';
+      compassArrow.style.transform = 'rotate(0deg)';
+      btnTrainAction.classList.add('hidden');
+      btnSpotAction.className = 'btn-spot theme-highway';
+      spotActionText.textContent = '🛣️ 最寄りICで 車からおりる' + keySuffix;
+      return;
     }
 
     // 秘密基地モードの HUD
@@ -1070,7 +1161,29 @@
     let desiredTarget = new THREE.Vector3();
     let desiredUp = player.up.clone();
 
-    if (player.worldMode === 'secret-base') {
+    if (player.worldMode === 'highway-drive') {
+      // 防音ガラス高速道路マイカー運転カメラ（ガラス天井内に収まり爽快感MAX！）
+      const carPos = player.carObj.group.position;
+      if (mode === 'first') {
+        desiredPos.copy(carPos)
+          .addScaledVector(player.up, 1.42)
+          .addScaledVector(player.camForward, 0.35);
+        desiredTarget.copy(desiredPos)
+          .addScaledVector(player.camForward, 14.0)
+          .addScaledVector(player.up, -1.2);
+      } else if (mode === 'space') {
+        desiredPos.copy(player.up).multiplyScalar(R + R * 1.25)
+          .addScaledVector(player.camForward, -R * 0.45);
+        desiredTarget.copy(carPos);
+      } else {
+        desiredPos.copy(carPos)
+          .addScaledVector(player.camForward, -5.6)
+          .addScaledVector(player.up, 2.35);
+        desiredTarget.copy(carPos)
+          .addScaledVector(player.camForward, 6.5)
+          .addScaledVector(player.up, 1.0);
+      }
+    } else if (player.worldMode === 'secret-base') {
       // 秘密基地内部専用カメラ（ドームの壁を突き抜けないよう安全クランプ）
       if (mode === 'first') {
         desiredPos.copy(pPos).add(new THREE.Vector3(0, 1.55, 0));
@@ -1177,8 +1290,13 @@
     } else {
       clouds.update(dt);
       sobuLine.update(dt, elapsed, gameStarted ? player.up : null);
-      highway.update(dt);
-      buildings.update(dt, elapsed);
+      highway.update(dt, elapsed, (gameStarted && player.worldMode === 'planet') ? player.up : null);
+      buildings.update(dt, elapsed, gameStarted ? player : null, () => {
+        const totalCoins = miniGames.addCoins(1);
+        if (totalCoins % 5 === 0) {
+          showAnnounce('🪙 ほしコイン ' + totalCoins + 'まい たっせい！');
+        }
+      });
     }
     applyTimeVisuals(dt, false);
 
