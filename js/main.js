@@ -39,6 +39,7 @@
   const compassBar = document.getElementById('compassBar');
   const compassArrow = document.getElementById('compassArrow');
   const compassTarget = document.getElementById('compassTarget');
+  const coordsBox = document.getElementById('coordsBox');
 
   const btnMap = document.getElementById('btnMap');
   const starCountLabel = document.getElementById('starCountLabel');
@@ -401,9 +402,14 @@
       const distText = player.worldMode === 'secret-base'
         ? '地上'
         : Math.round(KenSphere.arcDistance(player.up, lm.dir)) + 'm';
+      const sx = Math.round(lm.dir.x * R);
+      const sy = Math.round(lm.dir.y * R);
+      const sz = Math.round(lm.dir.z * R);
       btn.innerHTML =
         '<span>' + lm.icon + ' ' + lm.name + '</span>' +
-        '<span class="map-spot-dist">' + distText + '</span>';
+        '<span class="map-spot-dist">' + distText +
+          '<span class="map-spot-coord">' + sx + ', ' + sy + ', ' + sz + '</span>' +
+        '</span>';
       btn.addEventListener('click', () => {
         KenAudio.playClick();
         navIndex = idx;
@@ -804,9 +810,15 @@
     setTimeout(handleViewportResize, 120);
   });
 
-  /* ---------- HUD更新（現在地・方角ガイド・電車＆スポットボタン） ---------- */
+  /* ---------- HUD更新（現在地・座標・方角ガイド・電車＆スポットボタン） ---------- */
   function updateHUD() {
     const keySuffix = isTouchDevice ? '' : '（E）';
+
+    // マイクラ風のリアルタイム座標表示（地上・総武線乗車中・ひみつきち全て対応）
+    if (coordsBox) {
+      const p = player.getWorldPosition();
+      coordsBox.textContent = '位置: ' + Math.round(p.x) + ', ' + Math.round(p.y) + ', ' + Math.round(p.z);
+    }
 
     // 秘密基地モードの HUD
     if (player.worldMode === 'secret-base') {
