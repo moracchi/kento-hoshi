@@ -9,24 +9,34 @@
   const reg = KenSphere.WorldRegistry;
 
   /**
-   * 球面上に沿う四角い地面パッチ（校庭・駐車場用）を生成
+   * 接平面座標 (x, z) における球面の垂れ下がり量（負の値）を求める
    */
-  function createCurvedRectPatch(width, depth, material, altOffset) {
-    const segW = 8;
-    const segD = 8;
+  function sphereDrop(x, z) {
+    const d2 = x * x + z * z;
+    return Math.sqrt(Math.max(1, R * R - d2)) - R;
+  }
+
+  /**
+   * 球面上に沿う四角い地面パッチ（校庭・駐車場用）を生成
+   * offsetX, offsetZ を含めて球面の丸みにぴったりフィットさせる
+   */
+  function createCurvedRectPatch(width, depth, material, altOffset, offsetX, offsetZ) {
+    const segW = 10;
+    const segD = 10;
     const alt = altOffset || 0.08;
+    const ox = offsetX || 0;
+    const oz = offsetZ || 0;
     const geo = new THREE.PlaneGeometry(width, depth, segW, segD);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      const distSq = x * x + z * z;
-      // 球面の垂れ下がり量に合わせてYを下げる（地面にピタッとフィット）
+      const wx = pos.getX(i) + ox;
+      const wz = pos.getZ(i) + oz;
+      const distSq = wx * wx + wz * wz;
       const rTotal = R + alt;
       const y = Math.sqrt(Math.max(1, rTotal * rTotal - distSq)) - R;
-      pos.setY(i, y);
+      pos.setXYZ(i, wx, y, wz);
     }
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, material);
@@ -48,8 +58,7 @@
       polygonOffset: true,
       polygonOffsetFactor: -2
     });
-    const playground = createCurvedRectPatch(15.5, 11.5, groundMat, 0.09);
-    playground.position.set(0, 0, 4.2);
+    const playground = createCurvedRectPatch(15.5, 11.5, groundMat, 0.09, 0, 4.2);
     g.add(playground);
 
     // 校舎本体（2階建てワイド校舎）
@@ -137,45 +146,47 @@
     const barMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, metalness: 0.35, roughness: 0.4 });
     const postCols = [0xff6b6b, 0x38d9a9, 0x4dabf7, 0xff922b];
     const barHeights = [1.0, 1.3, 1.55];
+    const barDrop = sphereDrop(-3.9, 2.2);
     for (let i = 0; i < 4; i++) {
       const h = i < 3 ? barHeights[i] : barHeights[2];
       const post = new THREE.Mesh(
         new THREE.CylinderGeometry(0.06, 0.06, h, 8),
         new THREE.MeshStandardMaterial({ color: postCols[i] })
       );
-      post.position.set(-5.6 + i * 1.15, h / 2 - 0.1, 2.2);
+      post.position.set(-5.6 + i * 1.15, h / 2 + barDrop, 2.2);
       g.add(post);
       if (i < 3) {
         const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.15, 8), barMat);
         bar.rotation.z = Math.PI / 2;
-        bar.position.set(-5.6 + i * 1.15 + 0.575, barHeights[i] - 0.1, 2.2);
+        bar.position.set(-5.6 + i * 1.15 + 0.575, barHeights[i] + barDrop, 2.2);
         g.add(bar);
       }
     }
 
     // サッカーゴール（校庭の右端）
     const goalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    const goalDrop = sphereDrop(5.8, 4.2);
     const gPost1 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 8), goalMat);
-    gPost1.position.set(5.8, 0.7, 3.0);
+    gPost1.position.set(5.8, 0.85 + goalDrop, 3.0);
     const gPost2 = gPost1.clone();
-    gPost2.position.set(5.8, 0.7, 5.4);
+    gPost2.position.set(5.8, 0.85 + goalDrop, 5.4);
     const gCross = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8), goalMat);
     gCross.rotation.x = Math.PI / 2;
-    gCross.position.set(5.8, 1.55, 4.2);
+    gCross.position.set(5.8, 1.7 + goalDrop, 4.2);
     g.add(gPost1, gPost2, gCross);
 
     // 校門（2本の門柱）
     const gateMat = new THREE.MeshStandardMaterial({ color: 0xf1f3f5, roughness: 0.7 });
     [-2.4, 2.4].forEach((gx) => {
       const gp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.0, 0.7), gateMat);
-      gp.position.set(gx, 0.6, 9.6);
+      gp.position.set(gx, 0.95 + sphereDrop(gx, 9.6), 9.6);
       g.add(gp);
     });
 
     // 桜の木を校舎の左右に4本
     [[-7.8, -1.8], [7.8, -1.8], [-7.5, 7.2], [7.5, 7.2]].forEach(([tx, tz]) => {
       const sakura = buildPopTree(true);
-      sakura.position.set(tx, -0.35, tz);
+      sakura.position.set(tx, sphereDrop(tx, tz) - 0.1, tz);
       g.add(sakura);
     });
 
@@ -203,15 +214,14 @@
       polygonOffset: true,
       polygonOffsetFactor: -2
     });
-    const park = createCurvedRectPatch(11.0, 9.0, parkMat, 0.07);
-    park.position.set(0, 0, 1.5);
+    const park = createCurvedRectPatch(11.0, 9.0, parkMat, 0.07, 0, 1.5);
     g.add(park);
 
     // 白い駐車枠ライン
     const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
     [-3.2, -1.1, 1.1, 3.2].forEach((lx) => {
       const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 2.4), lineMat);
-      l.position.set(lx, 0.05, 4.1);
+      l.position.set(lx, 0.09 + sphereDrop(lx, 4.1), 4.1);
       g.add(l);
     });
 
@@ -267,17 +277,18 @@
 
     // のぼり旗（ポップな赤と黄）
     [[-4.3, 2.2, 0xff6b6b], [-4.3, 3.8, 0xffd43b]].forEach(([fx, fz, col]) => {
+      const fd = sphereDrop(fx, fz);
       const pole = new THREE.Mesh(
         new THREE.CylinderGeometry(0.03, 0.03, 2.6, 6),
         new THREE.MeshStandardMaterial({ color: 0xe9ecef })
       );
-      pole.position.set(fx, 1.2, fz);
+      pole.position.set(fx, 1.25 + fd, fz);
       g.add(pole);
       const flag = new THREE.Mesh(
         new THREE.BoxGeometry(0.05, 1.25, 0.55),
         new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })
       );
-      flag.position.set(fx, 1.8, fz + 0.28);
+      flag.position.set(fx, 1.85 + fd, fz + 0.28);
       g.add(flag);
     });
 
@@ -304,8 +315,7 @@
       polygonOffset: true,
       polygonOffsetFactor: -2
     });
-    const patch = createCurvedRectPatch(12.5, 10.0, patchMat, 0.07);
-    patch.position.set(0, 0, 1.2);
+    const patch = createCurvedRectPatch(12.5, 10.0, patchMat, 0.07, 0, 1.2);
     g.add(patch);
 
     // 本体（クリーム色の壁＋暖色ライトの大窓）
@@ -366,11 +376,12 @@
     g.add(frontSign);
 
     // ファミレス名物：遠くからでも見える背の高いポール看板！
+    const poleDrop = sphereDrop(5.2, 3.2);
     const pole = new THREE.Mesh(
       new THREE.CylinderGeometry(0.16, 0.2, 8.2, 10),
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
     );
-    pole.position.set(5.2, 4.0, 3.2);
+    pole.position.set(5.2, 4.0 + poleDrop, 3.2);
     pole.castShadow = true;
     g.add(pole);
 
@@ -382,29 +393,30 @@
       signMat,
       signMat
     ]);
-    poleSign.position.set(5.2, 7.6, 3.2);
+    poleSign.position.set(5.2, 7.6 + poleDrop, 3.2);
     g.add(poleSign);
 
     // テラス席（赤いパラソル＆白テーブル）
+    const paraDrop = sphereDrop(-4.0, 3.2);
     const paraPole = new THREE.Mesh(
       new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8),
       new THREE.MeshStandardMaterial({ color: 0xe9ecef })
     );
-    paraPole.position.set(-4.0, 1.0, 3.2);
+    paraPole.position.set(-4.0, 1.05 + paraDrop, 3.2);
     g.add(paraPole);
 
     const paraTop = new THREE.Mesh(
       new THREE.ConeGeometry(1.35, 0.6, 8),
       new THREE.MeshStandardMaterial({ color: 0xff922b, roughness: 0.6 })
     );
-    paraTop.position.set(-4.0, 2.2, 3.2);
+    paraTop.position.set(-4.0, 2.25 + paraDrop, 3.2);
     g.add(paraTop);
 
     const table = new THREE.Mesh(
       new THREE.CylinderGeometry(0.7, 0.7, 0.1, 12),
       new THREE.MeshStandardMaterial({ color: 0xffffff })
     );
-    table.position.set(-4.0, 0.75, 3.2);
+    table.position.set(-4.0, 0.8 + paraDrop, 3.2);
     g.add(table);
 
     const basis = KenSphere.placeOnSphere(g, dir, 0, yaw || 0);
@@ -699,12 +711,12 @@
     // スタート地点（けんちゃん駅前広場）を建物が塞がないように予約
     reg.reserveSpot(KenSphere.latLonToDir(9, 0), 6.2);
 
-    // 1. 主要ランドマークを厳選したベストロケーションに配置
-    buildSchool(group, 25, 176, Math.PI * 0.05);
-    buildConbini(group, 'conbini-1', 'コンビニ けんマート', 14, 17, -0.35);
-    buildConbini(group, 'conbini-2', 'けんマート みなみ店', -21, 198, 2.8);
-    buildFamires(group, 'famires-1', 'ファミレス けんちゃんズ', -16, 344, 0.25);
-    buildFamires(group, 'famires-2', 'けんちゃんズ きた店', 36, 65, -1.2);
+    // 1. 主要ランドマークを厳選したベストロケーションに配置（駅や通りに向かって正面を向ける）
+    buildSchool(group, 25, 176, 0.08);
+    buildConbini(group, 'conbini-1', 'コンビニ けんマート', 14, 17, 0.55);
+    buildConbini(group, 'conbini-2', 'けんマート みなみ店', -21, 198, Math.PI + 0.35);
+    buildFamires(group, 'famires-1', 'ファミレス けんちゃんズ', -16, 344, Math.PI - 0.45);
+    buildFamires(group, 'famires-2', 'けんちゃんズ きた店', 36, 65, -0.35);
     buildPark(group, 'park-north', 'けんちゃん北公園', 56, 42);
     buildPark(group, 'park-south', 'けんちゃん南公園', -54, 146);
     buildStationPlazaProps(group);

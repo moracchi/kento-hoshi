@@ -36,7 +36,8 @@
   }
 
   /**
-   * 球面上の任意の単位ベクトル up に対して、直交する接平面基底 (right, up, forward) を生成する
+   * 球面上の任意の単位ベクトル up に対して、右手系の直交接平面基底 (right, up, forward) を生成する
+   * ※ Three.js の makeBasis(X, Y, Z) は右手系 (X × Y = Z, det = +1) が必須
    * yawRad で接平面内の回転角を指定できる
    */
   function buildTangentBasis(up, yawRad) {
@@ -44,7 +45,8 @@
     // 北極・南極付近でも破綻しない基準軸を選ぶ
     const ref = Math.abs(u.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
     const right = new THREE.Vector3().crossVectors(ref, u).normalize();
-    const forward = new THREE.Vector3().crossVectors(u, right).normalize();
+    // X = right, Y = u に対して Z = right × u とすることで X × Y = Z（det = +1）を保証する
+    const forward = new THREE.Vector3().crossVectors(right, u).normalize();
 
     if (yawRad && Math.abs(yawRad) > 1e-6) {
       const q = new THREE.Quaternion().setFromAxisAngle(u, yawRad);
@@ -127,13 +129,9 @@
             .addScaledVector(n, Math.sin(latAngle))
             .normalize();
         }
-        // forward を新しい up に直交化
+        // forward を新しい up に直交化し、右手系基底 (xAxis × up = fwd) を構築する
         const fwd = forward.clone().addScaledVector(up, -forward.dot(up)).normalize();
-        const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
-        // Three.js の右手系 makeBasis(X, Y, Z) で X × Y = Z になるよう調整
-        // right × up = -fwd なので、X = fwd × up = -right とする
         const xAxis = new THREE.Vector3().crossVectors(up, fwd).normalize();
-        // check: xAxis × up = (up × fwd) × up = fwd → 右手系OK！
         const mat = new THREE.Matrix4().makeBasis(xAxis, up, fwd);
         obj.position.copy(up).multiplyScalar(r + alt);
         obj.quaternion.setFromRotationMatrix(mat);
