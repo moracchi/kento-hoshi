@@ -209,6 +209,7 @@ body {
 
 .hud button,
 .hud .compass-bar,
+.hud .quest-banner,
 .hud .joystick-area {
   pointer-events: auto;
 }
@@ -486,6 +487,91 @@ body {
   background: linear-gradient(180deg, #fff9db, #ffec99);
   border-color: #ffd43b;
   color: #8f4f00;
+}
+
+.btn-quest-chip {
+  background: linear-gradient(180deg, #fff4e6, #ffd8a8);
+  border-color: #ff922b;
+  color: #8f3d00;
+}
+
+.btn-fw-chip {
+  background: linear-gradient(180deg, #ffdeeb, #faa2c1);
+  border-color: #f06595;
+}
+
+/* 左上：おつかいクエスト進行バナー */
+.quest-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 249, 219, 0.94), rgba(255, 232, 204, 0.94));
+  border: 2.5px solid #ff922b;
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  touch-action: manipulation;
+  max-width: min(268px, 58vw);
+}
+
+.qb-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ff922b;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  flex-shrink: 0;
+  transition: transform 0.08s linear;
+}
+
+.qb-body {
+  min-width: 0;
+}
+
+.qb-kicker {
+  font-size: 10px;
+  font-weight: 900;
+  color: #d9480f;
+}
+
+.qb-text {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--c-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* おつかい専用アクションボタン（最優先でキラキラ目立たせる） */
+.btn-quest-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 13px 24px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd43b 0%, #ff922b 100%);
+  color: #3d1d00;
+  font-family: var(--font-pop);
+  font-size: 15.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  box-shadow: 0 5px 0 #d9480f, 0 10px 24px rgba(255, 146, 43, 0.42);
+  animation: pulseBtn 1.1s ease-in-out infinite;
+}
+
+.btn-quest-action:active {
+  transform: translateY(3px) scale(0.98);
 }
 
 .btn-train {
@@ -1254,6 +1340,219 @@ body {
 .ic-card { border-color: #20c997; }
 .elev-floor-btn.floor-drive   { background: #fff5f5; border-color: #ff8787; color: #c92a2a; }
 .elev-floor-btn.floor-hwygame { background: #e3fafc; border-color: #3bc9db; color: #0b7285; }
+
+/* =========================================================
+   おつかいクエスト＆きせかえ・アイテム・ワープUI
+   ========================================================= */
+.quest-card {
+  border-color: #ff922b;
+}
+
+.quest-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.q-tab {
+  padding: 9px 6px;
+  border: 2px solid #dee2e6;
+  border-radius: 13px;
+  background: #f8f9fa;
+  font-family: var(--font-pop);
+  font-size: 13px;
+  font-weight: 900;
+  color: #495057;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.q-tab.active {
+  border-color: #ff922b;
+  background: #fff4e6;
+  color: #d9480f;
+}
+
+.q-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quest-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  border: 2px solid #e9ecef;
+  background: #f8f9fa;
+}
+
+.quest-row.active {
+  border-color: #ff922b;
+  background: #fff9db;
+}
+
+.quest-row.done {
+  border-color: #63e6be;
+  background: #ebfbee;
+}
+
+.qr-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.qr-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.qr-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--c-ink);
+}
+
+.qr-step {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #495057;
+  margin-top: 2px;
+}
+
+.qr-rew {
+  font-size: 11px;
+  font-weight: 800;
+  color: #d9480f;
+  margin-top: 3px;
+}
+
+.qr-btn {
+  padding: 6px 11px;
+  border: none;
+  border-radius: 999px;
+  background: #ff922b;
+  color: #ffffff;
+  font-family: var(--font-pop);
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.qr-btn.done { background: #20c997; }
+.qr-btn.equipped { background: #339af0; }
+.qr-btn.locked { background: #ced4da; color: #6c757d; cursor: default; }
+
+.costume-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.costume-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 11px 8px;
+  border-radius: 16px;
+  border: 2.5px solid #e9ecef;
+  background: #ffffff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.costume-card.equipped {
+  border-color: #339af0;
+  background: #e7f5ff;
+}
+
+.costume-card.locked {
+  opacity: 0.58;
+  background: #f1f3f5;
+  cursor: default;
+}
+
+.cc-icon { font-size: 30px; }
+.cc-name { font-size: 12.5px; font-weight: 900; color: var(--c-ink); }
+.cc-desc { font-size: 10.5px; font-weight: 700; color: #6c757d; line-height: 1.3; }
+
+/* クエストクリアお祝いモーダル */
+.qclear-card {
+  border-color: #ffd43b;
+  text-align: center;
+}
+
+.qclear-confetti {
+  font-size: 28px;
+  margin-bottom: 4px;
+}
+
+.qclear-title {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 900;
+  color: #d9480f;
+}
+
+.qclear-sub {
+  font-size: 14px;
+  font-weight: 800;
+  color: #495057;
+  margin-bottom: 14px;
+}
+
+.qclear-rewards {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+
+.qclear-reward-box {
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: #fff9db;
+  border: 2px solid #ffd43b;
+}
+
+.qr-label { font-size: 11px; font-weight: 900; color: #a65c00; }
+.qr-val   { font-size: 16px; font-weight: 900; color: var(--c-ink); margin-top: 2px; }
+.qr-desc  { font-size: 11.5px; font-weight: 700; color: #495057; margin-top: 2px; }
+
+.qclear-coins {
+  font-size: 15px;
+  font-weight: 900;
+  color: #b35200;
+}
+
+.map-warp-hint {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #e7f5ff;
+  border: 2px solid #74c0fc;
+  color: #1864ab;
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.map-warp-pill {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #339af0;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+}
 
 /* 1. 小学校：さんすう黒板 */
 .mg-blackboard {

@@ -39,9 +39,16 @@
   const compassBar = document.getElementById('compassBar');
   const compassArrow = document.getElementById('compassArrow');
   const compassTarget = document.getElementById('compassTarget');
+  const questBanner = document.getElementById('questBanner');
+  const questArrow = document.getElementById('questArrow');
+  const questKicker = document.getElementById('questKicker');
+  const questBannerText = document.getElementById('questBannerText');
   const coordsBox = document.getElementById('coordsBox');
   const speedoBox = document.getElementById('speedoBox');
 
+  const btnWardrobe = document.getElementById('btnWardrobe');
+  const questCountLabel = document.getElementById('questCountLabel');
+  const btnRemoteFirework = document.getElementById('btnRemoteFirework');
   const btnMap = document.getElementById('btnMap');
   const starCountLabel = document.getElementById('starCountLabel');
   const coinCountLabel = document.getElementById('coinCountLabel');
@@ -65,6 +72,8 @@
   const announceBanner = document.getElementById('announceBanner');
   const announceText = document.getElementById('announceText');
 
+  const btnQuestAction = document.getElementById('btnQuestAction');
+  const questActionText = document.getElementById('questActionText');
   const btnSpotAction = document.getElementById('btnSpotAction');
   const spotActionText = document.getElementById('spotActionText');
   const btnTrainAction = document.getElementById('btnTrainAction');
@@ -98,10 +107,29 @@
   const btnStartFreeDrive = document.getElementById('btnStartFreeDrive');
   const btnStartHwyGame = document.getElementById('btnStartHwyGame');
 
+  // おつかい・きせかえ・アイテムモーダル
+  const questModal = document.getElementById('questModal');
+  const btnCloseQuest = document.getElementById('btnCloseQuest');
+  const questTabBtns = document.querySelectorAll('#questModal .q-tab');
+  const questTabQuests = document.getElementById('questTabQuests');
+  const questTabCostumes = document.getElementById('questTabCostumes');
+  const questTabItems = document.getElementById('questTabItems');
+
+  // クエスト達成お祝いモーダル
+  const questClearModal = document.getElementById('questClearModal');
+  const qclearQuestName = document.getElementById('qclearQuestName');
+  const qclearCostume = document.getElementById('qclearCostume');
+  const qclearItem = document.getElementById('qclearItem');
+  const qclearItemDesc = document.getElementById('qclearItemDesc');
+  const qclearCoins = document.getElementById('qclearCoins');
+  const btnCloseQuestClear = document.getElementById('btnCloseQuestClear');
+
   // スポット＆スター手帳モーダル
   const mapModal = document.getElementById('mapModal');
   const btnCloseMap = document.getElementById('btnCloseMap');
   const mapStarSummary = document.getElementById('mapStarSummary');
+  const mapWarpHint = document.getElementById('mapWarpHint');
+  const mapSpotsTitle = document.getElementById('mapSpotsTitle');
   const mapGamesList = document.getElementById('mapGamesList');
   const mapSpotsList = document.getElementById('mapSpotsList');
 
@@ -197,6 +225,22 @@
   const undergroundShaft = KenSecretBase.buildUndergroundShaft(scene);
   const player = new KenPlayer.SpherePlayer(scene);
 
+  /* ---------- おつかいクエスト＆きせかえ・アイテム管理 ---------- */
+  const questMgr = new KenQuests.QuestManager(surfaceGroup, secretBase.group);
+
+  function syncQuestAndPlayer() {
+    player.applyCostume(questMgr.state.equippedCostume);
+    player.setItems(questMgr.getItemFlags());
+    if (questCountLabel) {
+      questCountLabel.textContent = questMgr.state.completed.length + '/' + KenQuests.QUESTS.length;
+    }
+    if (btnRemoteFirework) {
+      btnRemoteFirework.classList.toggle('hidden', !questMgr.hasItem('fireworkRemote'));
+    }
+  }
+  questMgr.onChange = syncQuestAndPlayer;
+  syncQuestAndPlayer();
+
   /* ---------- ミニゲーム管理＆スター進捗同期 ---------- */
   const miniGames = new KenMiniGames.MiniGameManager();
 
@@ -211,6 +255,147 @@
   }
   miniGames.onProgressChange = syncStarUI;
   syncStarUI(miniGames.getStats());
+
+  // クエストクリア時のごほうびお祝いモーダル＆コイン加算
+  questMgr.onQuestComplete = function (info) {
+    miniGames.addCoins(info.quest.coinReward || 15);
+    if (qclearQuestName) qclearQuestName.textContent = info.quest.icon + ' ' + info.quest.title;
+    if (qclearCostume && info.costume) qclearCostume.textContent = info.costume.icon + ' ' + info.costume.name;
+    if (qclearItem && info.item) qclearItem.textContent = info.item.icon + ' ' + info.item.name;
+    if (qclearItemDesc && info.item) qclearItemDesc.textContent = info.item.desc;
+    if (qclearCoins) qclearCoins.textContent = '🪙 +' + (info.quest.coinReward || 15) + ' ほしコイン ゲット！';
+    if (questClearModal) questClearModal.classList.remove('hidden');
+  };
+
+  /* ---------- おつかい・きせかえ・アイテムモーダル ---------- */
+  let currentQuestTab = 'quests';
+
+  function renderQuestModal() {
+    questTabBtns.forEach((b) => b.classList.toggle('active', b.dataset.qtab === currentQuestTab));
+    questTabQuests.classList.toggle('hidden', currentQuestTab !== 'quests');
+    questTabCostumes.classList.toggle('hidden', currentQuestTab !== 'costumes');
+    questTabItems.classList.toggle('hidden', currentQuestTab !== 'items');
+
+    // 1. おつかいタブ
+    questTabQuests.innerHTML = '';
+    KenQuests.QUESTS.forEach((q) => {
+      const done = questMgr.state.completed.includes(q.id);
+      const isAct = questMgr.state.activeId === q.id;
+      const cos = KenQuests.COSTUMES.find((c) => c.id === q.rewardCostume);
+      const it = KenQuests.ITEMS.find((i) => i.id === q.rewardItem);
+      const row = document.createElement('div');
+      row.className = 'quest-row' + (done ? ' done' : (isAct ? ' active' : ''));
+      const stepText = done
+        ? '✅ クリアずみ！'
+        : (isAct ? '▶ ' + q.steps[questMgr.state.step].guide : '① ' + q.steps[0].locationName + ' → ② ' + q.steps[1].locationName);
+      row.innerHTML =
+        '<div class="qr-icon">' + q.icon + '</div>' +
+        '<div class="qr-info">' +
+          '<div class="qr-title">' + q.title + '</div>' +
+          '<div class="qr-step">' + stepText + '</div>' +
+          '<div class="qr-rew">ごほうび：' + (cos ? cos.icon + cos.name : '') + ' ／ ' + (it ? it.icon + it.name : '') + '</div>' +
+        '</div>' +
+        '<button class="qr-btn ' + (done ? 'done' : (isAct ? 'equipped' : '')) + '">' +
+          (done ? 'クリア' : (isAct ? '進行中' : 'うける')) +
+        '</button>';
+      const btn = row.querySelector('.qr-btn');
+      if (!done && !isAct && btn) {
+        btn.addEventListener('click', () => {
+          KenAudio.playClick();
+          questMgr.selectQuest(q.id);
+          renderQuestModal();
+          showAnnounce('📜 おつかい「' + q.title + '」を はじめたよ！');
+        });
+      }
+      questTabQuests.appendChild(row);
+    });
+
+    // 2. きせかえタブ
+    questTabCostumes.innerHTML = '';
+    const cGrid = document.createElement('div');
+    cGrid.className = 'costume-grid';
+    KenQuests.COSTUMES.forEach((c) => {
+      const unlocked = questMgr.state.unlockedCostumes.includes(c.id);
+      const equipped = questMgr.state.equippedCostume === c.id;
+      const card = document.createElement('button');
+      card.className = 'costume-card' + (equipped ? ' equipped' : '') + (!unlocked ? ' locked' : '');
+      card.innerHTML =
+        '<div class="cc-icon">' + (unlocked ? c.icon : '🔒') + '</div>' +
+        '<div class="cc-name">' + (unlocked ? c.name : '？？？') + '</div>' +
+        '<div class="cc-desc">' + (unlocked ? (equipped ? '✨ いま着ているよ！' : c.desc) : 'おつかいクリアで解放！') + '</div>';
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          KenAudio.playTimeShift();
+          questMgr.equipCostume(c.id);
+          renderQuestModal();
+          showAnnounce('👕 「' + c.name + '」に きがえたよ！');
+        });
+      }
+      cGrid.appendChild(card);
+    });
+    questTabCostumes.appendChild(cGrid);
+
+    // 3. べんりアイテムタブ
+    questTabItems.innerHTML = '';
+    KenQuests.ITEMS.forEach((it) => {
+      const has = questMgr.hasItem(it.id);
+      const row = document.createElement('div');
+      row.className = 'quest-row' + (has ? ' done' : '');
+      row.innerHTML =
+        '<div class="qr-icon">' + (has ? it.icon : '🔒') + '</div>' +
+        '<div class="qr-info">' +
+          '<div class="qr-title">' + (has ? it.name : '？？？') + '</div>' +
+          '<div class="qr-step">' + (has ? it.desc : 'おつかいを達成すると手に入るよ！') + '</div>' +
+        '</div>' +
+        '<span class="qr-btn ' + (has ? 'done' : 'locked') + '">' + (has ? 'そうび中' : '未入手') + '</span>';
+      questTabItems.appendChild(row);
+    });
+  }
+
+  function openQuestModal(tab) {
+    KenAudio.unlock();
+    KenAudio.playClick();
+    if (tab) currentQuestTab = tab;
+    renderQuestModal();
+    if (questModal) questModal.classList.remove('hidden');
+  }
+
+  if (btnWardrobe) btnWardrobe.addEventListener('click', () => openQuestModal('quests'));
+  if (questBanner) questBanner.addEventListener('click', () => openQuestModal('quests'));
+  if (btnCloseQuest) btnCloseQuest.addEventListener('click', () => questModal.classList.add('hidden'));
+  if (questModal) {
+    questModal.addEventListener('click', (e) => {
+      if (e.target === questModal) questModal.classList.add('hidden');
+    });
+  }
+  questTabBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      KenAudio.playClick();
+      currentQuestTab = b.dataset.qtab;
+      renderQuestModal();
+    });
+  });
+  if (btnCloseQuestClear) {
+    btnCloseQuestClear.addEventListener('click', () => {
+      KenAudio.playClick();
+      questClearModal.classList.add('hidden');
+    });
+  }
+
+  // 🎆 便利アイテム「どこでも花火リモコン」ボタン
+  if (btnRemoteFirework) {
+    btnRemoteFirework.addEventListener('click', () => {
+      KenAudio.unlock();
+      if (player.worldMode === 'secret-base') {
+        KenAudio.playTimeShift();
+        const themeName = secretBase.cycleTheme();
+        showAnnounce('🎆 ひみつきちパーティー照明：' + themeName);
+        return;
+      }
+      buildings.launchFireworks(player.up);
+      showAnnounce('🎆 どこでも花火リモコンで 3れんぱつ打ち上げ！');
+    });
+  }
 
   /* ---------- 高速道路IC選択モーダル操作 ---------- */
   let activeIcSpot = null;
@@ -467,8 +652,37 @@
       mapGamesList.appendChild(row);
     });
 
-    // スポット一覧（タップで方角ガイドに設定）
+    // スポット一覧（📡どこでもワープ装置があればワンタップワープ！なければコンパス設定）
+    const canWarp = questMgr.hasItem('warpDevice') && !player.ridingTrain && player.worldMode !== 'highway-drive';
+    if (mapWarpHint) mapWarpHint.classList.toggle('hidden', !canWarp);
+    if (mapSpotsTitle) {
+      mapSpotsTitle.textContent = canWarp
+        ? '📡 どこでもワープ（タップで一発移動！）'
+        : '📍 ばしょ案内（タップでコンパス設定）';
+    }
+
     mapSpotsList.innerHTML = '';
+
+    // どこでもワープ所持時は「✨ ひみつきち（星の中心）」直行ボタンも先頭に追加！
+    if (canWarp) {
+      const baseBtn = document.createElement('button');
+      baseBtn.className = 'map-spot-btn selected';
+      baseBtn.innerHTML =
+        '<span>✨ ひみつきち</span>' +
+        '<span class="map-spot-dist"><span class="map-warp-pill">⚡ワープ</span></span>';
+      baseBtn.addEventListener('click', () => {
+        KenAudio.playTimeShift();
+        mapModal.classList.add('hidden');
+        surfaceGroup.visible = false;
+        secretBase.setActive(true);
+        secretBase.refreshBoard(miniGames.getStats());
+        player.enterSecretBase(secretBase.FLOOR_Y);
+        camInitialized = false;
+        showAnnounce('📡 ひみつきちへ 一発ワープしたよ！');
+      });
+      mapSpotsList.appendChild(baseBtn);
+    }
+
     navTargets.forEach((lm, idx) => {
       const btn = document.createElement('button');
       btn.className = 'map-spot-btn' + (idx === navIndex ? ' selected' : '');
@@ -481,13 +695,27 @@
       btn.innerHTML =
         '<span>' + lm.icon + ' ' + lm.name + '</span>' +
         '<span class="map-spot-dist">' + distText +
-          '<span class="map-spot-coord">' + sx + ', ' + sy + ', ' + sz + '</span>' +
+          (canWarp ? '<span class="map-warp-pill">⚡ワープ</span>' : '<span class="map-spot-coord">' + sx + ', ' + sy + ', ' + sz + '</span>') +
         '</span>';
       btn.addEventListener('click', () => {
-        KenAudio.playClick();
-        navIndex = idx;
-        mapModal.classList.add('hidden');
-        showAnnounce('🧭 ガイドを「' + lm.name + '」に セットしたよ！');
+        if (canWarp) {
+          KenAudio.playTimeShift();
+          mapModal.classList.add('hidden');
+          secretBase.setActive(false);
+          surfaceGroup.visible = true;
+          // 建物の中心ではなく少し手前へ安全ワープ
+          const b = KenSphere.buildTangentBasis(lm.dir, 0);
+          const safeDir = lm.dir.clone().multiplyScalar(R).addScaledVector(b.forward, 6.2).normalize();
+          player.teleportToPlanet(safeDir, b.forward.clone().negate());
+          applyTimeVisuals(1, true);
+          camInitialized = false;
+          showAnnounce('📡 「' + lm.name + '」へ 一発ワープしたよ！');
+        } else {
+          KenAudio.playClick();
+          navIndex = idx;
+          mapModal.classList.add('hidden');
+          showAnnounce('🧭 ガイドを「' + lm.name + '」に セットしたよ！');
+        }
       });
       mapSpotsList.appendChild(btn);
     });
@@ -720,6 +948,8 @@
       miniGames.active ||
       !elevatorModal.classList.contains('hidden') ||
       (icModal && !icModal.classList.contains('hidden')) ||
+      (questModal && !questModal.classList.contains('hidden')) ||
+      (questClearModal && !questClearModal.classList.contains('hidden')) ||
       !mapModal.classList.contains('hidden') ||
       !helpModal.classList.contains('hidden')
     );
@@ -741,6 +971,8 @@
       helpModal.classList.add('hidden');
       elevatorModal.classList.add('hidden');
       if (icModal) icModal.classList.add('hidden');
+      if (questModal) questModal.classList.add('hidden');
+      if (questClearModal) questClearModal.classList.add('hidden');
       mapModal.classList.add('hidden');
       if (miniGames.active) miniGames.close();
       return;
@@ -753,11 +985,15 @@
       KenAudio.unlock();
       player.jump();
     } else if (e.code === 'KeyE') {
-      if (nearestSpotCache) {
+      if (activeQuestActionCache) {
+        triggerQuestAction();
+      } else if (nearestSpotCache) {
         triggerSpotAction();
       } else {
         handleTrainAction();
       }
+    } else if (e.code === 'KeyQ') {
+      openQuestModal('quests');
     } else if (e.code === 'KeyF') {
       triggerSpotAction();
     } else if (e.code === 'KeyC') {
@@ -922,9 +1158,20 @@
     if (e.target === helpModal) helpModal.classList.add('hidden');
   });
 
-  /* ---------- 総武線＆スポットアクションハンドリング ---------- */
+  /* ---------- 総武線＆おつかい＆スポットアクションハンドリング ---------- */
   let nearestTrainCache = { train: null, distance: Infinity };
   let nearestSpotCache = null;
+  let activeQuestActionCache = null;
+
+  function triggerQuestAction() {
+    if (!activeQuestActionCache) return;
+    KenAudio.unlock();
+    const res = questMgr.advanceActiveQuest();
+    if (res && res.type === 'step') {
+      showAnnounce('📦 受け取ったよ！ つぎは「' + res.nextStep.locationName + '」へ届けよう！');
+    }
+  }
+  if (btnQuestAction) btnQuestAction.addEventListener('click', triggerQuestAction);
 
   function handleTrainAction() {
     if (player.worldMode !== 'planet') return;
@@ -1012,6 +1259,45 @@
     if (coordsBox) {
       const p = player.getWorldPosition();
       coordsBox.textContent = '位置: ' + Math.round(p.x) + ', ' + Math.round(p.y) + ', ' + Math.round(p.z);
+    }
+
+    // おつかいクエストバナー＆おつかいアクションボタン更新
+    const actQ = questMgr.getActiveQuest();
+    const actStep = questMgr.getCurrentStep();
+    if (questBanner) {
+      if (actQ && actStep) {
+        const qNum = questMgr.state.completed.length + 1;
+        questKicker.textContent = '📜 おつかい ' + qNum + '/' + KenQuests.QUESTS.length + (questMgr.state.step === 1 ? '（おとどけ中！）' : '');
+        const tInfo = questMgr.getCurrentTargetInfo(player.worldMode);
+        if (tInfo && !tInfo.inSecretBase && tInfo.dir && player.worldMode !== 'secret-base') {
+          const d = Math.round(KenSphere.arcDistance(player.up, tInfo.dir));
+          questBannerText.textContent = actStep.guide + ' (' + d + 'm)';
+          const toT = tInfo.dir.clone().addScaledVector(player.up, -tInfo.dir.dot(player.up));
+          if (toT.lengthSq() > 1e-6) {
+            toT.normalize();
+            const cRight = new THREE.Vector3().crossVectors(player.camForward, player.up).normalize();
+            const ang = THREE.MathUtils.radToDeg(Math.atan2(toT.dot(cRight), toT.dot(player.camForward)));
+            questArrow.style.transform = 'rotate(' + ang.toFixed(1) + 'deg)';
+          }
+        } else {
+          questBannerText.textContent = actStep.guide;
+          questArrow.style.transform = 'rotate(0deg)';
+        }
+      } else {
+        questKicker.textContent = '👑 全おつかいコンプリート！';
+        questBannerText.textContent = 'タップで じゆうに きせかえよう！';
+        questArrow.style.transform = 'rotate(0deg)';
+      }
+    }
+
+    activeQuestActionCache = questMgr.checkActionAvailable(player);
+    if (btnQuestAction) {
+      if (activeQuestActionCache) {
+        btnQuestAction.classList.remove('hidden');
+        questActionText.textContent = activeQuestActionCache.step.btnText;
+      } else {
+        btnQuestAction.classList.add('hidden');
+      }
     }
 
     // スピードメーター表示制御（高速ドライブ中のみ表示）
@@ -1285,7 +1571,8 @@
       return;
     }
 
-    // ワールド＆秘密基地のアニメーション更新
+    // ワールド＆秘密基地＆おつかい光柱のアニメーション更新
+    questMgr.update(dt, elapsed);
     if (player.worldMode === 'secret-base') {
       secretBase.update(dt, elapsed);
     } else {

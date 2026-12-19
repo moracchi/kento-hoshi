@@ -112,25 +112,165 @@
       headGroup.add(cheek);
     });
 
-    // 赤いポップなキャップ帽子
+    // 赤いポップなキャップ帽子（デフォルト衣装グループ）
+    const defaultCapGroup = new THREE.Group();
     const capDome = new THREE.Mesh(
       new THREE.SphereGeometry(0.385, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
       capMat
     );
     capDome.position.y = 0.03;
     capDome.castShadow = true;
-    headGroup.add(capDome);
+    defaultCapGroup.add(capDome);
 
     const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 14), capMat);
     capBrim.scale.set(0.95, 1, 0.72);
     capBrim.position.set(0, 0.1, 0.24);
     capBrim.rotation.x = 0.12;
-    headGroup.add(capBrim);
+    defaultCapGroup.add(capBrim);
 
     const capBadge = new THREE.Mesh(new THREE.CircleGeometry(0.09, 10), whiteMat);
     capBadge.position.set(0, 0.2, 0.365);
     capBadge.rotation.x = -0.3;
-    headGroup.add(capBadge);
+    defaultCapGroup.add(capBadge);
+    headGroup.add(defaultCapGroup);
+
+    // ===== きせかえ衣装3Dパーツ群（クエストごほうびで解放！） =====
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, emissive: 0xfab005, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.25 });
+
+    // 1. 👑 スターおうかん＆赤いひらひらマント (royal)
+    const royalHead = new THREE.Group();
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.2, 10), goldMat);
+    crownBase.position.y = 0.36;
+    royalHead.add(crownBase);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 4), goldMat);
+      tip.position.set(Math.cos(a) * 0.23, 0.52, Math.sin(a) * 0.23);
+      royalHead.add(tip);
+    }
+    royalHead.visible = false;
+    headGroup.add(royalHead);
+
+    const royalCape = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.74, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xe03131, roughness: 0.6 })
+    );
+    royalCape.position.set(0, 0.85, -0.36);
+    royalCape.rotation.x = 0.22;
+    royalCape.visible = false;
+    animGroup.add(royalCape);
+
+    // 2. 🚃 総武線 運転士さん制帽 (conductor)
+    const conductorHead = new THREE.Group();
+    const navyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5 });
+    const condTop = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.22, 14), navyMat);
+    condTop.position.y = 0.32;
+    const condBand = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 14), stripeMat);
+    condBand.position.y = 0.23;
+    const condBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 14), eyeMat);
+    condBrim.scale.set(0.95, 1, 0.72);
+    condBrim.position.set(0, 0.18, 0.24);
+    conductorHead.add(condTop, condBand, condBrim);
+    conductorHead.visible = false;
+    headGroup.add(conductorHead);
+
+    // 3. 👨‍🍳 ファミレス コックさん帽＆赤いスカーフ (chef)
+    const chefHead = new THREE.Group();
+    const chefBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.33, 0.22, 14), whiteMat);
+    chefBase.position.y = 0.34;
+    const chefPuff = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 10), whiteMat);
+    chefPuff.scale.set(1.05, 0.78, 1.05);
+    chefPuff.position.y = 0.56;
+    chefHead.add(chefBase, chefPuff);
+    chefHead.visible = false;
+    headGroup.add(chefHead);
+
+    const chefScarf = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24, 0.06, 8, 16),
+      new THREE.MeshStandardMaterial({ color: 0xff6b6b })
+    );
+    chefScarf.rotation.x = Math.PI / 2;
+    chefScarf.position.y = 1.18;
+    chefScarf.visible = false;
+    animGroup.add(chefScarf);
+
+    // 4. 🚀 うちゅうヒーローヘルメット＆光るオーラリング (hero)
+    const heroHead = new THREE.Group();
+    const visor = new THREE.Mesh(
+      new THREE.SphereGeometry(0.44, 16, 14),
+      new THREE.MeshStandardMaterial({ color: 0x74c0fc, transparent: true, opacity: 0.42, roughness: 0.1, metalness: 0.3 })
+    );
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.28, 6), whiteMat);
+    ant.position.set(0.34, 0.32, 0);
+    const antOrb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), goldMat);
+    antOrb.position.set(0.34, 0.48, 0);
+    heroHead.add(visor, ant, antOrb);
+    heroHead.visible = false;
+    headGroup.add(heroHead);
+
+    const heroAura = new THREE.Mesh(
+      new THREE.TorusGeometry(0.62, 0.055, 8, 24),
+      new THREE.MeshStandardMaterial({ color: 0x4dabf7, emissive: 0x339af0, emissiveIntensity: 1.2 })
+    );
+    heroAura.rotation.x = Math.PI / 2;
+    heroAura.position.y = 0.12;
+    heroAura.visible = false;
+    animGroup.add(heroAura);
+
+    // 5. 🏁 レーサーヘルメット＆ゴーグル (racer)
+    const racerHead = new THREE.Group();
+    const rDome = new THREE.Mesh(new THREE.SphereGeometry(0.41, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), whiteMat);
+    rDome.position.y = 0.04;
+    const rStripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.72), capMat);
+    rStripe.position.set(0, 0.28, 0);
+    const rGoggle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.16, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xff922b, emissive: 0xf76707, emissiveIntensity: 0.4, roughness: 0.2 })
+    );
+    rGoggle.position.set(0, 0.12, 0.36);
+    racerHead.add(rDome, rStripe, rGoggle);
+    racerHead.visible = false;
+    headGroup.add(racerHead);
+
+    // 6. 🌈 レインボー・スター周りの回転星飾り (rainbow)
+    const rainbowOrbit = new THREE.Group();
+    rainbowOrbit.position.y = 1.05;
+    [0xff6b6b, 0xffd43b, 0x38d9a9, 0x4dabf7, 0xb197fc].forEach((col, i) => {
+      const a = (i / 5) * Math.PI * 2;
+      const st = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.11, 0),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9 })
+      );
+      st.position.set(Math.cos(a) * 0.72, Math.sin(i * 1.4) * 0.25, Math.sin(a) * 0.72);
+      rainbowOrbit.add(st);
+    });
+    rainbowOrbit.visible = false;
+    animGroup.add(rainbowOrbit);
+
+    // 🪂 便利アイテム「ふわっとパラシュート（2段ジャンプ滑空時だけ頭上にパッと開く！）」
+    const parachuteGroup = new THREE.Group();
+    parachuteGroup.position.y = 2.05;
+    const chuteCanopy = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshStandardMaterial({ color: 0xff6b9d, roughness: 0.5, side: THREE.DoubleSide })
+    );
+    chuteCanopy.position.y = 0.55;
+    const chuteBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.94, 0.06, 8, 24),
+      new THREE.MeshStandardMaterial({ color: 0xffd43b })
+    );
+    chuteBand.rotation.x = Math.PI / 2;
+    chuteBand.position.y = 0.48;
+    parachuteGroup.add(chuteCanopy, chuteBand);
+    [[-0.65, 0.5], [0.65, 0.5], [-0.65, -0.5], [0.65, -0.5]].forEach(([sx, sz]) => {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.0, 4), whiteMat);
+      cord.position.set(sx * 0.5, 0.05, sz * 0.5);
+      cord.rotation.z = sx * 0.55;
+      cord.rotation.x = -sz * 0.45;
+      parachuteGroup.add(cord);
+    });
+    parachuteGroup.visible = false;
+    animGroup.add(parachuteGroup);
 
     animGroup.add(headGroup);
 
@@ -141,7 +281,23 @@
       legR,
       armL,
       armR,
-      headGroup
+      headGroup,
+      shirtMat,
+      capMat,
+      bag,
+      parachuteGroup,
+      costumes: {
+        defaultCapGroup,
+        royalHead,
+        royalCape,
+        conductorHead,
+        chefHead,
+        chefScarf,
+        heroHead,
+        heroAura,
+        racerHead,
+        rainbowOrbit
+      }
     };
   }
 
@@ -175,6 +331,20 @@
       this.worldMode = 'planet';
       this.basePos = new THREE.Vector3(0, -3.5, -5.2);
       this.boostTimer = 0; // 自販機ジュースのスピードブースト残り秒数
+
+      // クエストごほうび：きせかえ＆便利アイテム状態
+      this.currentCostume = 'default';
+      this.items = {
+        rocketShoes: false,
+        coinMagnet: false,
+        parachute: false,
+        warpDevice: false,
+        superTurbo: false,
+        fireworkRemote: false
+      };
+      this.doubleJumpUsed = false;
+      this.gliding = false;
+      this.rainbowHue = 0;
 
       // 高速ドライブ状態
       this.driveHwy = null;
@@ -314,7 +484,63 @@
       return Math.round(Math.abs(this.driveSpeed) * 3.1);
     }
 
-    /** ジャンプを発動 */
+    /** きせかえ衣装を適用する（見た目チェンジ！） */
+    applyCostume(costumeId) {
+      this.currentCostume = costumeId || 'default';
+      const c = this.parts.costumes;
+      c.defaultCapGroup.visible = (costumeId === 'default' || costumeId === 'rainbow');
+      c.royalHead.visible = (costumeId === 'royal');
+      c.royalCape.visible = (costumeId === 'royal');
+      c.conductorHead.visible = (costumeId === 'conductor');
+      c.chefHead.visible = (costumeId === 'chef');
+      c.chefScarf.visible = (costumeId === 'chef');
+      c.heroHead.visible = (costumeId === 'hero');
+      c.heroAura.visible = (costumeId === 'hero');
+      c.racerHead.visible = (costumeId === 'racer');
+      c.rainbowOrbit.visible = (costumeId === 'rainbow');
+      if (this.parts.bag) {
+        this.parts.bag.visible = (costumeId !== 'royal');
+      }
+
+      // 衣装に合わせたTシャツカラー
+      const shirtColors = {
+        default: 0x339af0,
+        royal: 0x7048e8,
+        conductor: 0x1e3a8a,
+        chef: 0xffffff,
+        hero: 0x22b8cf,
+        racer: 0xfa5252,
+        rainbow: 0xff6b9d
+      };
+      this.parts.shirtMat.color.setHex(shirtColors[costumeId] || 0x339af0);
+      this.parts.capMat.color.setHex(costumeId === 'rainbow' ? 0xffd43b : 0xfa5252);
+
+      // レーサー衣装またはスーパーターボ所持時はマイカーをゴールデン・スポーツカーに！
+      this._refreshCarPaint();
+    }
+
+    /** 所持している便利アイテム群を同期する */
+    setItems(itemFlags) {
+      Object.assign(this.items, itemFlags || {});
+      this._refreshCarPaint();
+    }
+
+    /** スーパーターボ／レーサー衣装時はマイカーがゴールド＆炎も黄金に！ */
+    _refreshCarPaint() {
+      if (!this.carObj || !this.carObj.group) return;
+      const isGold = this.currentCostume === 'racer' || this.items.superTurbo;
+      const bodyMesh = this.carObj.group.children[0];
+      if (bodyMesh && bodyMesh.material && bodyMesh.material.color) {
+        bodyMesh.material.color.setHex(isGold ? 0xffd43b : 0xfa5252);
+      }
+      this.carObj.flames.forEach((f) => {
+        if (f.material && f.material.color) {
+          f.material.color.setHex(this.items.superTurbo ? 0xffd43b : 0x4dabf7);
+        }
+      });
+    }
+
+    /** ジャンプを発動（🪂パラシュート所持時は空中で2段ジャンプ＆ふわっと滑空！） */
     jump() {
       if (this.ridingTrain) return false;
       if (this.worldMode === 'highway-drive') {
@@ -328,8 +554,19 @@
       if (this.grounded) {
         this.velY = JUMP_VEL;
         this.grounded = false;
+        this.doubleJumpUsed = false;
+        this.gliding = false;
         this.squash = 1.24;
         KenAudio.playJump();
+        return true;
+      }
+      // 便利アイテム「🪂 ふわっとパラシュート」による空中2段ジャンプ＆滑空！
+      if (this.items.parachute && !this.doubleJumpUsed) {
+        this.velY = JUMP_VEL * 0.92;
+        this.doubleJumpUsed = true;
+        this.gliding = true;
+        this.squash = 1.2;
+        KenAudio.playSuperJump();
         return true;
       }
       return false;
@@ -381,8 +618,9 @@
       // マイカーでの防音ガラス高速道路ドライブモード！
       if (this.worldMode === 'highway-drive' && this.driveHwy) {
         const isTurbo = !!input.dash;
-        const maxSpd = isTurbo ? 45 : 31;
-        const accel = isTurbo ? 28 : 19;
+        const superBoost = this.items.superTurbo ? 1.26 : 1.0;
+        const maxSpd = (isTurbo ? 45 : 31) * superBoost;
+        const accel = (isTurbo ? 28 : 19) * superBoost;
 
         if (input.moveZ > 0.08) {
           this.driveSpeed += accel * input.moveZ * dt;
@@ -540,7 +778,7 @@
       if (isMoving) {
         const moveMag = Math.min(1, moveLen);
         const moveDir = moveVec.clone().normalize();
-        const boostMult = this.boostTimer > 0 ? 1.38 : 1.0;
+        const boostMult = (this.boostTimer > 0 ? 1.38 : 1.0) * (this.items.rocketShoes ? 1.28 : 1.0);
         const speed = (input.dash ? DASH_SPEED : WALK_SPEED) * boostMult * moveMag;
         const ds = speed * dt;
 
@@ -584,10 +822,12 @@
         this.walkPhase = THREE.MathUtils.lerp(this.walkPhase, Math.round(this.walkPhase / Math.PI) * Math.PI, Math.min(1, dt * 8));
       }
 
-      // 垂直方向（ジャンプ・重力・ホーム段差）
+      // 垂直方向（ジャンプ・重力・パラシュート滑空・ホーム段差）
       const groundH = KenSphere.WorldRegistry.getGroundHeight(this.up, this.altitude);
       if (!this.grounded || this.altitude > groundH + 0.02) {
-        this.velY -= GRAVITY * dt;
+        const effGrav = (this.gliding && this.velY < 0) ? GRAVITY * 0.26 : GRAVITY;
+        this.velY -= effGrav * dt;
+        if (this.gliding && this.velY < -3.2) this.velY = -3.2;
         this.altitude += this.velY * dt;
         if (this.altitude <= groundH) {
           this.altitude = groundH;
@@ -597,6 +837,8 @@
           }
           this.velY = 0;
           this.grounded = true;
+          this.doubleJumpUsed = false;
+          this.gliding = false;
         } else {
           this.grounded = false;
         }
@@ -604,6 +846,8 @@
         this.altitude = THREE.MathUtils.lerp(this.altitude, groundH, Math.min(1, dt * 18));
         this.velY = 0;
         this.grounded = true;
+        this.doubleJumpUsed = false;
+        this.gliding = false;
       }
 
       this._updateLimbs(dt, isMoving, input.dash);
@@ -631,6 +875,23 @@
       this.parts.animGroup.position.y = bob;
       const invSq = 1 / Math.sqrt(this.squash);
       this.parts.animGroup.scale.set(invSq, this.squash, invSq);
+
+      // パラシュート＆特殊きせかえアニメーション更新
+      if (this.parts.parachuteGroup) {
+        this.parts.parachuteGroup.visible = !!(this.gliding && !this.grounded);
+      }
+      if (this.parts.costumes) {
+        if (this.parts.costumes.heroAura.visible) {
+          this.parts.costumes.heroAura.rotation.z += dt * 2.5;
+        }
+        if (this.parts.costumes.rainbowOrbit.visible) {
+          this.parts.costumes.rainbowOrbit.rotation.y += dt * 2.8;
+          this.rainbowHue = (this.rainbowHue + dt * 0.35) % 1;
+          if (this.parts.shirtMat.color.setHSL) {
+            this.parts.shirtMat.color.setHSL(this.rainbowHue, 0.85, 0.6);
+          }
+        }
+      }
     }
 
     /** 3Dメッシュの位置・クォータニオン・足元影を反映 */

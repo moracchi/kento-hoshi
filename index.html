@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -30,7 +30,7 @@
         ふしぎで ポップな まるい星を じゆうに 歩こう！
       </p>
       <div class="title-chips">
-        <span class="chip chip-yellow">🚃 総武線＆駅ゲーム</span>
+        <span class="chip chip-yellow">🎒 おつかい＆きせかえ</span>
         <span class="chip chip-blue">🚗 高速IC＆マイカー爆走</span>
         <span class="chip chip-pink">🎮 全8種ミニゲーム</span>
         <span class="chip chip-purple">🛗 地中貫通ひみつきち</span>
@@ -60,6 +60,15 @@
         <span class="compass-target" id="compassTarget">🏫 けんちゃん小学校まで 98m</span>
       </div>
 
+      <!-- おつかいクエスト進行バナー（タップでクエスト＆きせかえ手帳を開く） -->
+      <div id="questBanner" class="quest-banner" title="タップで おつかい＆きせかえを ひらく">
+        <span class="qb-arrow" id="questArrow">▲</span>
+        <div class="qb-body">
+          <div class="qb-kicker" id="questKicker">📜 おつかい 1/6</div>
+          <div class="qb-text" id="questBannerText">コンビニで おにぎりを受け取ろう！</div>
+        </div>
+      </div>
+
       <!-- マイクラ風のリアルタイム座標表示 -->
       <div id="coordsBox" class="coords-box" aria-label="現在座標">位置: 57, 10, 0</div>
 
@@ -69,6 +78,13 @@
 
     <!-- 右上：ツールボタン群 -->
     <div class="hud-top-right">
+      <button id="btnWardrobe" class="hud-btn btn-quest-chip" title="おつかい・きせかえ・アイテム">
+        <span>🎒</span>
+        <span id="questCountLabel">0/6</span>
+      </button>
+      <button id="btnRemoteFirework" class="hud-btn icon-only btn-fw-chip hidden" title="どこでも花火リモコンで打ち上げ！">
+        <span>🎆</span>
+      </button>
       <button id="btnMap" class="hud-btn btn-star-chip" title="スポット＆スターてちょう">
         <span>⭐</span>
         <span id="starCountLabel">0/8</span>
@@ -96,8 +112,11 @@
       <span id="announceText">🚃 総武線に のったよ！</span>
     </div>
 
-    <!-- 下部中央：アクションボタン群（総武線の乗降 / ミニゲーム / エレベーター） -->
+    <!-- 下部中央：アクションボタン群（おつかい / 総武線 / ミニゲーム / エレベーター） -->
     <div class="hud-bottom-center">
+      <button id="btnQuestAction" class="btn-quest-action hidden">
+        <span id="questActionText">📦 おにぎりを受け取る！</span>
+      </button>
       <button id="btnSpotAction" class="btn-spot hidden">
         <span id="spotActionText">🎮 ミニゲームであそぶ！</span>
       </button>
@@ -156,11 +175,11 @@
         <div class="help-section">
           <h3>🗺️ 星のみどころ＆あそび</h3>
           <ul class="spot-list">
-            <li><strong>🚗 高速道路IC＆マイカー</strong>：みなみIC・きたICから赤いオープンカーで防音ガラス高速道路を爆走できるよ！</li>
+            <li><strong>🎒 おつかいクエスト＆きせかえ</strong>：光の柱をめぐっておつかいを達成すると、王冠・運転士・コックなどの<strong>3Dきせかえ</strong>と<strong>便利アイテム</strong>がもらえるよ！</li>
+            <li><strong>🚗 高速道路IC＆マイカー</strong>：みなみIC・きたICからオープンカーで防音ガラス高速道路を爆走できるよ！</li>
             <li><strong>🎮 全8種のミニゲーム</strong>：小学校・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
             <li><strong>🛗 ほしエレベーター</strong>：地層や鉱石を眺めながら星の中心ひみつきちやうらがわへ行けるよ</li>
             <li><strong>🎆 街のギミック</strong>：ぽよん大ジャンプ台・打ち上げ花火・ほしコイン・スピードUP自販機を探してみてね</li>
-            <li><strong>🚃 黄色い総武線</strong>：星をぐるっと1周！駅や線路ちかくで乗れるよ</li>
           </ul>
         </div>
       </div>
@@ -276,6 +295,46 @@
     </div>
   </div>
 
+  <!-- 🎒 おつかいクエスト＆きせかえ・べんりアイテム モーダル -->
+  <div id="questModal" class="modal-backdrop hidden">
+    <div class="modal-card quest-card">
+      <div class="modal-head">
+        <h2>🎒 おつかい・きせかえ・アイテム</h2>
+        <button id="btnCloseQuest" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <div class="quest-tabs">
+        <button class="q-tab active" data-qtab="quests">📜 おつかい</button>
+        <button class="q-tab" data-qtab="costumes">👕 きせかえ</button>
+        <button class="q-tab" data-qtab="items">🧰 アイテム</button>
+      </div>
+      <div id="questTabQuests" class="q-tab-pane"></div>
+      <div id="questTabCostumes" class="q-tab-pane hidden"></div>
+      <div id="questTabItems" class="q-tab-pane hidden"></div>
+    </div>
+  </div>
+
+  <!-- 🎉 おつかいクリアお祝いモーダル -->
+  <div id="questClearModal" class="modal-backdrop hidden">
+    <div class="modal-card qclear-card">
+      <div class="qclear-confetti">🎉✨🎊✨🎉</div>
+      <h2 class="qclear-title">おつかい クリア！</h2>
+      <div id="qclearQuestName" class="qclear-sub">🍙 コンビニおにぎり おつかい！</div>
+      <div class="qclear-rewards">
+        <div class="qclear-reward-box">
+          <div class="qr-label">👕 あたらしい 見た目（自動でお着替え！）</div>
+          <div id="qclearCostume" class="qr-val">👑 スターおうかん＆マント</div>
+        </div>
+        <div class="qclear-reward-box">
+          <div class="qr-label">🧰 べんりアイテム ゲット！</div>
+          <div id="qclearItem" class="qr-val">👟 ロケットスニーカー</div>
+          <div id="qclearItemDesc" class="qr-desc">歩く・ダッシュの速さが ずっとアップ！</div>
+        </div>
+        <div id="qclearCoins" class="qclear-coins">🪙 +15 ほしコイン</div>
+      </div>
+      <button id="btnCloseQuestClear" class="btn-modal-ok">やったー！つぎへいこう！</button>
+    </div>
+  </div>
+
   <!-- 🗺️ スポット＆スター手帳モーダル -->
   <div id="mapModal" class="modal-backdrop hidden">
     <div class="modal-card map-card">
@@ -283,10 +342,11 @@
         <h2>⭐ けんと星 スポットてちょう</h2>
         <button id="btnCloseMap" class="btn-close-modal" aria-label="とじる">✕</button>
       </div>
-      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 5</div>
+      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 8</div>
+      <div id="mapWarpHint" class="map-warp-hint hidden">📡 どこでもワープ装置 ON！ 下のばしょをタップで一発ワープできるよ！</div>
       <div class="map-section-title">🎮 ミニゲームきろく</div>
       <div id="mapGamesList" class="map-games-list"></div>
-      <div class="map-section-title">📍 ばしょ案内（タップでコンパス設定）</div>
+      <div class="map-section-title" id="mapSpotsTitle">📍 ばしょ案内（タップでコンパス設定）</div>
       <div id="mapSpotsList" class="map-spots-list"></div>
     </div>
   </div>
@@ -301,14 +361,15 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=8"></script>
-  <script src="js/textures.js?v=8"></script>
-  <script src="js/audio.js?v=8"></script>
-  <script src="js/world-infra.js?v=8"></script>
-  <script src="js/world-buildings.js?v=8"></script>
-  <script src="js/secret-base.js?v=8"></script>
-  <script src="js/minigames.js?v=8"></script>
-  <script src="js/player.js?v=8"></script>
-  <script src="js/main.js?v=8"></script>
+  <script src="js/math-sphere.js?v=9"></script>
+  <script src="js/textures.js?v=9"></script>
+  <script src="js/audio.js?v=9"></script>
+  <script src="js/world-infra.js?v=9"></script>
+  <script src="js/world-buildings.js?v=9"></script>
+  <script src="js/secret-base.js?v=9"></script>
+  <script src="js/minigames.js?v=9"></script>
+  <script src="js/quests.js?v=9"></script>
+  <script src="js/player.js?v=9"></script>
+  <script src="js/main.js?v=9"></script>
 </body>
 </html>

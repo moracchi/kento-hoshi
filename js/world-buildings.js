@@ -1284,23 +1284,33 @@
       });
     }
 
-    function update(dt, elapsed, playerWorldPos, onCollect) {
+    function update(dt, elapsed, playerWorldPos, onCollect, hasMagnet) {
       for (let i = 0; i < coins.length; i++) {
         const c = coins[i];
         if (c.respawn > 0) {
           c.respawn -= dt;
           if (c.respawn <= 0) {
             c.mesh.visible = true;
+            c.mesh.position.copy(c.pos);
           }
           continue;
         }
         // コインをくるくる回してキラキラ感演出
         c.mesh.rotateY(dt * 2.4);
-        if (playerWorldPos && playerWorldPos.distanceTo(c.pos) < (c.onHighway ? 2.6 : 1.75)) {
-          c.mesh.visible = false;
-          c.respawn = 28; // 28秒後に復活して何度でも遊べる！
-          KenAudio.playCoin();
-          if (onCollect) onCollect(c);
+        if (playerWorldPos) {
+          const dist = playerWorldPos.distanceTo(c.mesh.position);
+          // 🧲 便利アイテム「コインマグネット」所持時は 9m 以内のコインを吸い寄せる！
+          if (hasMagnet && dist < 9.2 && dist > 0.2) {
+            c.mesh.position.lerp(playerWorldPos, Math.min(1, dt * 8.5));
+          }
+          const collectRange = (c.onHighway ? 2.8 : 1.85) + (hasMagnet ? 0.9 : 0);
+          if (playerWorldPos.distanceTo(c.mesh.position) < collectRange) {
+            c.mesh.visible = false;
+            c.mesh.position.copy(c.pos);
+            c.respawn = 28; // 28秒後に復活して何度でも遊べる！
+            KenAudio.playCoin();
+            if (onCollect) onCollect(c);
+          }
         }
       }
     }
@@ -1471,10 +1481,11 @@
         }
       }
 
-      // 3D打ち上げ花火＆ほしコイン更新
+      // 3D打ち上げ花火＆ほしコイン更新（🧲マグネット所持時は吸引！）
       fireworks.update(dt);
       if (player) {
-        starCoins.update(dt, elapsed, player.getWorldPosition(), onCoinCollect);
+        const hasMagnet = !!(player.items && player.items.coinMagnet);
+        starCoins.update(dt, elapsed, player.getWorldPosition(), onCoinCollect, hasMagnet);
       }
     }
 
