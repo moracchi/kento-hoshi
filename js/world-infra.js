@@ -1,0 +1,1018 @@
+/* =========================================================
+   けんと星 - 星本体・総武線・防音ガラス高速道路・雲の構築
+   ========================================================= */
+
+(function (global) {
+  'use strict';
+
+  const R = KenSphere.PLANET_RADIUS;
+  const HWY_ALT = 6.2; // 高速道路の高架高さ（総武線の上を余裕で立体交差）
+
+  /**
+   * 大円に沿って2D断面プロファイルを1周押し出したカスタムメッシュを生成する
+   * profile: [{ x: 横オフセット, y: 高度オフセット, u: 横UV }, ...]
+   */
+  function buildGreatCircleProfileGeometry(circle, profile, segments, uvRepeatV, closedProfile) {
+    const segs = segments || 144;
+    const pts = profile.length;
+    const ringVerts = closedProfile ? pts + 1 : pts;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const theta = t * Math.PI * 2;
+      const up = circle.pointAt(theta);
+      const fwd = circle.tangentAt(theta);
+      const xAxis = new THREE.Vector3().crossVectors(up, fwd).normalize();
+
+      for (let j = 0; j < ringVerts; j++) {
+        const p = profile[j % pts];
+        const pos = new THREE.Vector3()
+          .addScaledVector(up, R + p.y)
+          .addScaledVector(xAxis, p.x);
+        positions.push(pos.x, pos.y, pos.z);
+        const u = p.u !== undefined ? p.u : j / Math.max(1, ringVerts - 1);
+        uvs.push(u, t * (uvRepeatV || 1));
+      }
+    }
+
+    for (let i = 0; i < segs; i++) {
+      const rowA = i * ringVerts;
+      const rowB = (i + 1) * ringVerts;
+      for (let j = 0; j < ringVerts - 1; j++) {
+        const a = rowA + j;
+        const b = rowB + j;
+        const c = rowB + j + 1;
+        const d = rowA + j + 1;
+        indices.push(a, b, d);
+        indices.push(b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /**
+   * 惑星本体（海なし！緑あふれるポップな球体＋地面装飾パッチ）を作成
+   */
+  function buildPlanetBody(scene) {
+    const group = new THREE.Group();
+
+    const groundTex = KenTextures.createPlanetGroundTexture();
+    const planetGeo = new THREE.SphereGeometry(R, 72, 48);
+    const planetMat = new THREE.MeshStandardMaterial({
+      map: groundTex,
+      roughness: 0.9,
+      metalness: 0.02
+    });
+    const planetMesh = new THREE.Mesh(planetGeo, planetMat);
+    planetMesh.receiveShadow = true;
+    group.add(planetMesh);
+
+    // 駅前ロータリー広場（けんちゃん駅北側・スタート地点の明るい石畳舗装パッチ）
+    const plazaDir = KenSphere.latLonToDir(9, 0);
+    const plazaMesh = createGroundPatch(9.5, 0xffe8cc, 0.06);
+    KenSphere.placeOnSphere(plazaMesh, plazaDir, 0, 0);
+    group.add(plazaMesh);
+
+    // 駅前から街へ伸びる小さな舗装広場（しょうがっこうまえ駅前）
+    const plaza2Dir = KenSphere.latLonToDir(9, 180);
+    const plaza2Mesh = createGroundPatch(8.0, 0xf8f0d8, 0.06);
+    KenSphere.placeOnSphere(plaza2Mesh, plaza2Dir, 0, 0);
+    group.add(plaza2Mesh);
+
+    // 街をぐるっとつなぐポップな遊歩道（北緯20度・南緯20度の細めの歩道リング）
+    const walkMat = new THREE.MeshStandardMaterial({
+      color: 0xf1e7d0,
+      roughness: 0.92,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    });
+    [22, -22].forEach((latDeg) => {
+      const latRad = THREE.MathUtils.degToRad(latDeg);
+      const ringR = (R + 0.05) * Math.cos(latRad);
+      const ringY = (R + 0.05) * Math.sin(latRad);
+      const walkGeo = new THREE.CylinderGeometry(ringR + 0.02, ringR + 0.02, 2.3, 96, 1, true);
+      // 球面の傾きに合わせて円錐台にする
+      const cosL = Math.cos(latRad);
+      const sinL = Math.sin(latRad);
+      const halfW = 1.15;
+      const topR = (R + 0.05) * Math.cos(latRad + halfW / R);
+      const botR = (R + 0.05) * Math.cos(latRad - halfW / R);
+      const h = (R + 0.05) * (Math.sin(latRad + halfW / R) - Math.sin(latRad - halfW / R));
+      walkGeo.dispose();
+      const frustum = new THREE.CylinderGeometry(topR, botR, Math.abs(h), 96, 1, true);
+      const mesh = new THREE.Mesh(frustum, walkMat);
+      mesh.position.y = ringY;
+      mesh.receiveShadow = true;
+      // 見た目上のわずかな厚みを確保（DoubleSide）
+      mesh.material = walkMat.clone();
+      mesh.material.side = THREE.DoubleSide;
+      group.add(mesh);
+      // 未使用変数警告回避用コメント
+      void cosL;
+      void sinL;
+    });
+
+    scene.add(group);
+    return group;
+  }
+
+  /** 球面上にピタッと沿う円形地面パッチ（公園・広場・駐車場ベース用） */
+  function createGroundPatch(radiusMeters, colorHex, altOffset) {
+    const segs = 28;
+    const rings = 5;
+    const positions = [];
+    const indices = [];
+    const alt = altOffset || 0.06;
+
+    // 中心点（ローカル +Y が上、球心は (0, -R, 0)）
+    positions.push(0, alt, 0);
+    for (let ri = 1; ri <= rings; ri++) {
+      const arc = (radiusMeters * ri) / rings;
+      const ang = arc / R;
+      const rr = (R + alt) * Math.sin(ang);
+      const yy = (R + alt) * Math.cos(ang) - R;
+      for (let si = 0; si < segs; si++) {
+        const a = (si / segs) * Math.PI * 2;
+        positions.push(Math.cos(a) * rr, yy, Math.sin(a) * rr);
+      }
+    }
+
+    // 中心ファン
+    for (let si = 0; si < segs; si++) {
+      const next = (si + 1) % segs;
+      indices.push(0, 1 + next, 1 + si);
+    }
+    // 外側リング
+    for (let ri = 1; ri < rings; ri++) {
+      const startA = 1 + (ri - 1) * segs;
+      const startB = 1 + ri * segs;
+      for (let si = 0; si < segs; si++) {
+        const next = (si + 1) % segs;
+        indices.push(startA + si, startA + next, startB + si);
+        indices.push(startA + next, startB + next, startB + si);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      roughness: 0.92,
+      polygonOffset: true,
+      polygonOffsetFactor: -2
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /**
+   * ふわふわ浮かぶ白い雲たち（星の周りをゆっくり漂う）
+   */
+  function buildClouds(scene) {
+    const cloudPivot = new THREE.Group();
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.9,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.92
+    });
+    const rand = KenSphere.createSeededRandom(9988);
+
+    for (let i = 0; i < 16; i++) {
+      const cGroup = new THREE.Group();
+      const puffs = 3 + Math.floor(rand() * 3);
+      for (let p = 0; p < puffs; p++) {
+        const rad = 1.8 + rand() * 1.6;
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 10), cloudMat);
+        puff.position.set(
+          (p - (puffs - 1) / 2) * 1.9 + (rand() - 0.5) * 0.8,
+          (rand() - 0.5) * 0.6,
+          (rand() - 0.5) * 1.2
+        );
+        puff.scale.y = 0.68;
+        cGroup.add(puff);
+      }
+      const lat = (rand() - 0.5) * 130;
+      const lon = rand() * 360;
+      const alt = 18 + rand() * 8;
+      KenSphere.placeOnSphere(cGroup, KenSphere.latLonToDir(lat, lon), alt, rand() * Math.PI * 2);
+      cloudPivot.add(cGroup);
+    }
+
+    scene.add(cloudPivot);
+    return {
+      group: cloudPivot,
+      update: function (dt) {
+        cloudPivot.rotation.y += dt * 0.025;
+        cloudPivot.rotation.z += dt * 0.008;
+      }
+    };
+  }
+
+  /**
+   * 総武線（線路・枕木・駅ホーム2か所・踏切4か所・走る4両編成×2）を構築
+   */
+  function buildSobuLine(scene) {
+    const railGroup = new THREE.Group();
+    const railCircle = KenSphere.WorldRegistry.railCircle;
+
+    // 1. バラスト（砂利道床）
+    const ballastProfile = [
+      { x: -1.7, y: 0.0 },
+      { x: -1.35, y: 0.16 },
+      { x: 1.35, y: 0.16 },
+      { x: 1.7, y: 0.0 }
+    ];
+    const ballastGeo = buildGreatCircleProfileGeometry(railCircle, ballastProfile, 160, 1, false);
+    const ballastMat = new THREE.MeshStandardMaterial({ color: 0xd0d4dc, roughness: 0.95 });
+    const ballastMesh = new THREE.Mesh(ballastGeo, ballastMat);
+    ballastMesh.receiveShadow = true;
+    railGroup.add(ballastMesh);
+
+    // 2. 2本の金属レール
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa5b1,
+      metalness: 0.65,
+      roughness: 0.35
+    });
+    [-0.64, 0.64].forEach((offset) => {
+      const rProf = [
+        { x: offset - 0.07, y: 0.16 },
+        { x: offset - 0.07, y: 0.29 },
+        { x: offset + 0.07, y: 0.29 },
+        { x: offset + 0.07, y: 0.16 }
+      ];
+      const rGeo = buildGreatCircleProfileGeometry(railCircle, rProf, 160, 1, false);
+      railGroup.add(new THREE.Mesh(rGeo, railMat));
+    });
+
+    // 3. 枕木（InstancedMesh で軽量描画）
+    const sleeperCount = 240;
+    const sleeperGeo = new THREE.BoxGeometry(2.15, 0.1, 0.28);
+    const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9 });
+    const sleeperInst = new THREE.InstancedMesh(sleeperGeo, sleeperMat, sleeperCount);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < sleeperCount; i++) {
+      const theta = (i / sleeperCount) * Math.PI * 2;
+      railCircle.placeAtAngle(dummy, theta, 0.17, 0);
+      dummy.updateMatrix();
+      sleeperInst.setMatrixAt(i, dummy.matrix);
+    }
+    sleeperInst.instanceMatrix.needsUpdate = true;
+    railGroup.add(sleeperInst);
+
+    // 4. 架線柱（駅・高速交差を避けて20本配置）
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0xb0bec5, roughness: 0.6, metalness: 0.3 });
+    const wireMat = new THREE.MeshStandardMaterial({ color: 0x546e7a, roughness: 0.7 });
+    for (let i = 0; i < 24; i++) {
+      const theta = ((i + 0.5) / 24) * Math.PI * 2;
+      const deg = (THREE.MathUtils.radToDeg(theta) + 360) % 360;
+      // 駅ホーム付近・高速交差付近(90, 270)はスキップ
+      if (Math.abs(deg) < 12 || Math.abs(deg - 360) < 12 || Math.abs(deg - 180) < 12) continue;
+      if (Math.abs(deg - 90) < 10 || Math.abs(deg - 270) < 10) continue;
+
+      const gantry = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 4.4, 8), poleMat);
+      post.position.set(-1.95, 2.2, 0);
+      gantry.add(post);
+
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.12), poleMat);
+      arm.position.set(-0.7, 4.15, 0);
+      gantry.add(arm);
+
+      const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.08), wireMat);
+      hanger.position.set(0, 3.9, 0);
+      gantry.add(hanger);
+
+      railCircle.placeAtAngle(gantry, theta, 0, 0);
+      railGroup.add(gantry);
+    }
+
+    // 5. 駅ホーム（2駅：けんちゃん駅・しょうがっこうまえ駅）
+    const stations = [
+      { id: 'st-kenchan', name: 'けんちゃん駅', signTitle: 'けんちゃん', signSub: 'Kenchan', theta: 0 },
+      { id: 'st-school', name: 'しょうがっこうまえ駅', signTitle: 'しょうがっこうまえ', signSub: 'Shogakkomae', theta: Math.PI }
+    ];
+
+    stations.forEach((st) => {
+      const stGroup = buildStationPlatform(st.signTitle, st.signSub);
+      // 線路の北側（railCircle の normal = +Y なので lateralOffset = +3.35 が北側）
+      const basis = railCircle.placeAtAngle(stGroup, st.theta, 0, 3.35);
+      railGroup.add(stGroup);
+
+      // ホームの床を歩けるパッドとして登録（幅3.6、長さ14、高さ0.75）
+      const stDir = stGroup.position.clone().normalize();
+      KenSphere.WorldRegistry.addWalkablePad(stDir, basis.xAxis, basis.fwd, 1.85, 7.2, 0.75);
+      // 駅の後ろ側の占有予約＆ランドマーク登録
+      KenSphere.WorldRegistry.reserveSpot(stDir, 8.2);
+      KenSphere.WorldRegistry.addLandmark(st.id, st.name, '🚉', stDir, 15);
+    });
+
+    // 6. 踏切（4か所：電車接近で遮断機＆警報灯が作動！）
+    const crossingAngles = [45, 135, 225, 315].map((d) => THREE.MathUtils.degToRad(d));
+    const crossings = crossingAngles.map((theta) => {
+      const cObj = buildRailCrossing();
+      railCircle.placeAtAngle(cObj.group, theta, 0, 0);
+      railGroup.add(cObj.group);
+      return {
+        theta: theta,
+        dir: railCircle.pointAt(theta),
+        bars: cObj.bars,
+        lampsA: cObj.lampsA,
+        lampsB: cObj.lampsB,
+        currentAngle: 0
+      };
+    });
+
+    // 7. 走る黄色い総武線（2編成・各4両編成！）
+    const trains = [
+      buildSobuTrain(0, 0.25),               // 1編成目：けんちゃん駅の少し手前から出発してすぐ到着！
+      buildSobuTrain(1, Math.PI + 0.25)      // 2編成目：反対側を同時運行
+    ];
+    trains.forEach((tr) => {
+      tr.cars.forEach((car) => railGroup.add(car));
+    });
+
+    scene.add(railGroup);
+
+    const carSpacingAngle = 5.45 / R; // 1両の長さ5.0 + 連結隙間0.45
+
+    /** 角度差（-π〜+π） */
+    function angleDiff(a, b) {
+      let d = (a - b) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    /** 毎フレーム更新：電車の走行・駅停車・踏切アニメーション */
+    function update(dt, elapsed, playerDir) {
+      const maxAngSpeed = 10.6 / R; // 約10.6 m/s（1周約34秒）
+
+      trains.forEach((tr) => {
+        // 駅停車チェック（theta = 0 と π で停止）
+        if (tr.stopTimer > 0) {
+          tr.stopTimer -= dt;
+          tr.speed = THREE.MathUtils.lerp(tr.speed, 0, Math.min(1, dt * 8));
+          if (tr.stopTimer <= 0) {
+            tr.cooldown = 3.0; // 再発車後しばらく同じ駅に引っかからないように
+          }
+        } else {
+          if (tr.cooldown > 0) tr.cooldown -= dt;
+          // 駅に接近中かチェック（先頭から少し後ろの中心を駅中央に合わせる）
+          let nearStation = null;
+          if (tr.cooldown <= 0) {
+            for (let s = 0; s < stations.length; s++) {
+              const stTheta = stations[s].theta;
+              const trainCenter = tr.theta - carSpacingAngle * 1.5;
+              const d = Math.abs(angleDiff(trainCenter, stTheta));
+              if (d < 0.032) {
+                nearStation = stations[s];
+                break;
+              }
+            }
+          }
+          if (nearStation) {
+            tr.stopTimer = 3.6;
+            tr.speed = 0;
+            tr.lastStationName = nearStation.name;
+            tr.justStoppedAt = nearStation.name;
+          } else {
+            tr.justStoppedAt = null;
+            // 駅に近づくときは少し減速してリアルに
+            let targetSpeed = maxAngSpeed;
+            if (tr.cooldown <= 0) {
+              for (let s = 0; s < stations.length; s++) {
+                const trainCenter = tr.theta - carSpacingAngle * 1.5;
+                const d = angleDiff(stations[s].theta, trainCenter);
+                if (d > 0 && d < 0.22) {
+                  targetSpeed = Math.max(maxAngSpeed * 0.35, maxAngSpeed * (d / 0.22));
+                }
+              }
+            }
+            tr.speed = THREE.MathUtils.lerp(tr.speed, targetSpeed, Math.min(1, dt * 3.5));
+          }
+        }
+
+        tr.theta = (tr.theta + tr.speed * dt) % (Math.PI * 2);
+
+        // 4両をそれぞれ球面カーブに沿って配置
+        tr.cars.forEach((car, idx) => {
+          const carTheta = tr.theta - idx * carSpacingAngle;
+          railCircle.placeAtAngle(car, carTheta, 1.46, 0);
+        });
+      });
+
+      // 踏切の遮断機＆警報灯更新
+      crossings.forEach((cr) => {
+        let trainNear = false;
+        for (let t = 0; t < trains.length; t++) {
+          const headD = Math.abs(angleDiff(trains[t].theta, cr.theta));
+          const tailD = Math.abs(angleDiff(trains[t].theta - carSpacingAngle * 3, cr.theta));
+          if (headD < 0.34 || tailD < 0.34) {
+            trainNear = true;
+            break;
+          }
+        }
+        const targetBar = trainNear ? 0 : Math.PI * 0.44; // 0で水平遮断、上げる時は約80度
+        cr.currentAngle = THREE.MathUtils.lerp(cr.currentAngle, targetBar, Math.min(1, dt * 5));
+        cr.bars[0].rotation.z = cr.currentAngle;
+        cr.bars[1].rotation.z = -cr.currentAngle;
+
+        const blink = trainNear && Math.floor(elapsed * 4.5) % 2 === 0;
+        const blinkB = trainNear && !blink;
+        cr.lampsA.forEach((m) => {
+          m.material.emissiveIntensity = blink ? 1.8 : 0.05;
+        });
+        cr.lampsB.forEach((m) => {
+          m.material.emissiveIntensity = blinkB ? 1.8 : 0.05;
+        });
+
+        // プレイヤーが踏切の近くにいて鳴動中なら控えめにカンカン音を鳴らす
+        if (trainNear && playerDir) {
+          const dist = KenSphere.arcDistance(playerDir, cr.dir);
+          if (dist < 14) {
+            KenAudio.playCrossingBell(1 - dist / 14);
+          }
+        }
+      });
+    }
+
+    /** プレイヤーに最も近い総武線編成とその距離を返す */
+    function findNearestTrain(playerDir) {
+      let bestTrain = null;
+      let bestDist = Infinity;
+      trains.forEach((tr) => {
+        for (let i = 0; i < tr.cars.length; i++) {
+          const carDir = tr.cars[i].position.clone().normalize();
+          const d = KenSphere.arcDistance(playerDir, carDir);
+          if (d < bestDist) {
+            bestDist = d;
+            bestTrain = tr;
+          }
+        }
+      });
+      return { train: bestTrain, distance: bestDist };
+    }
+
+    return {
+      group: railGroup,
+      trains,
+      stations,
+      update,
+      findNearestTrain,
+      railCircle
+    };
+  }
+
+  /** 駅ホーム（屋根・駅名標・ベンチ・スロープ付き）の3Dモデル */
+  function buildStationPlatform(titleText, subText) {
+    const g = new THREE.Group();
+
+    // ホーム土台（幅3.6 × 高さ0.75 × 長さ14）
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0xedf2f7, roughness: 0.85 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.75, 14), baseMat);
+    base.position.y = 0.375;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    // 黄色い点字ブロックライン（線路側 = -X 端）
+    const lineMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.7 });
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 13.4), lineMat);
+    line.position.set(-1.35, 0.76, 0);
+    g.add(line);
+
+    // 昇降スロープ（前後両端にゆるやかな階段スロープ）
+    const rampGeo = new THREE.BoxGeometry(2.6, 0.75, 2.4);
+    [-1, 1].forEach((s) => {
+      const ramp = new THREE.Mesh(rampGeo, baseMat);
+      ramp.position.set(0.2, 0.22, s * 7.8);
+      ramp.rotation.x = s * 0.28;
+      ramp.receiveShadow = true;
+      g.add(ramp);
+    });
+
+    // 屋根を支えるポップな水色柱（3本）
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x4dabf7, roughness: 0.5 });
+    [-4.5, 0, 4.5].forEach((z) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.0, 10), pillarMat);
+      p.position.set(0.75, 2.25, z);
+      p.castShadow = true;
+      g.add(p);
+    });
+
+    // 駅屋根
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 11.4), roofMat);
+    roof.position.set(0.25, 3.8, 0);
+    roof.castShadow = true;
+    g.add(roof);
+
+    // 屋根の総武線イエローライン装飾
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.14, 11.46), lineMat);
+    trim.position.set(0.25, 3.66, 0);
+    g.add(trim);
+
+    // 駅名標（JR風＋ポップアレンジ）
+    const signTex = KenTextures.createSignTexture({
+      width: 512,
+      height: 160,
+      bg: '#ffffff',
+      border: '#37b24d',
+      centerBand: '#fff9db',
+      fg: '#2b2d42',
+      text: titleText,
+      subText: subText,
+      fontSize: 44,
+      subFontSize: 22
+    });
+    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45 });
+    KenSphere.WorldRegistry.registerNightEmissive(signMat, 0xffffff, 0.65);
+
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 3.4), [
+      signMat, signMat,
+      new THREE.MeshStandardMaterial({ color: 0x37b24d }),
+      new THREE.MeshStandardMaterial({ color: 0x37b24d }),
+      new THREE.MeshStandardMaterial({ color: 0x37b24d }),
+      new THREE.MeshStandardMaterial({ color: 0x37b24d })
+    ]);
+    signBoard.position.set(0.75, 2.95, 0);
+    g.add(signBoard);
+
+    // ベンチ2脚
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0xff8787, roughness: 0.6 });
+    [-2.5, 2.5].forEach((z) => {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 1.8), benchMat);
+      seat.position.set(1.15, 1.15, z);
+      g.add(seat);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 1.5), pillarMat);
+      leg.position.set(1.15, 0.95, z);
+      g.add(leg);
+    });
+
+    // ホーム照明（夜に光る白い蛍光灯バー）
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+    KenSphere.WorldRegistry.registerNightEmissive(lampMat, 0xfff9db, 1.4);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 8.0), lampMat);
+    lamp.position.set(0.1, 3.64, 0);
+    g.add(lamp);
+
+    return g;
+  }
+
+  /** 踏切（遮断機＋交互点滅警報灯）の3Dモデル */
+  function buildRailCrossing() {
+    const group = new THREE.Group();
+    const bars = [];
+    const lampsA = [];
+    const lampsB = [];
+
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.5 });
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.6 });
+
+    [-1, 1].forEach((side) => {
+      const baseX = side * 2.35;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.2, 8), postMat);
+      post.position.set(baseX, 1.6, side * 1.0);
+      group.add(post);
+
+      // バッテン標識
+      const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.08), postMat);
+      cross1.position.set(baseX, 2.95, side * 1.0);
+      cross1.rotation.z = 0.6;
+      group.add(cross1);
+      const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.08), blackMat);
+      cross2.position.set(baseX, 2.95, side * 1.05);
+      cross2.rotation.z = -0.6;
+      group.add(cross2);
+
+      // 赤色警報灯2つ
+      const lampMatA = new THREE.MeshStandardMaterial({
+        color: 0xff5252,
+        emissive: 0xff1744,
+        emissiveIntensity: 0.05
+      });
+      const lampMatB = new THREE.MeshStandardMaterial({
+        color: 0xff5252,
+        emissive: 0xff1744,
+        emissiveIntensity: 0.05
+      });
+      const lA = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), lampMatA);
+      lA.position.set(baseX - 0.22, 2.35, side * 1.0);
+      const lB = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), lampMatB);
+      lB.position.set(baseX + 0.22, 2.35, side * 1.0);
+      group.add(lA, lB);
+      lampsA.push(lA);
+      lampsB.push(lB);
+
+      // 遮断棒ピボット
+      const pivot = new THREE.Group();
+      pivot.position.set(baseX, 1.15, side * 1.0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.11, 0.11), postMat);
+      bar.position.x = -side * 1.15;
+      pivot.add(bar);
+      // 黒いストライプ飾り
+      for (let k = 0; k < 4; k++) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.125, 0.125), blackMat);
+        st.position.x = -side * (0.35 + k * 0.55);
+        pivot.add(st);
+      }
+      group.add(pivot);
+      bars.push(pivot);
+    });
+
+    return { group, bars, lampsA, lampsB };
+  }
+
+  /** 総武線4両編成の3Dモデル生成 */
+  function buildSobuTrain(id, initialTheta) {
+    const sideTex = KenTextures.createSobuSideTexture();
+    const frontTex = KenTextures.createSobuFrontTexture();
+
+    const sideMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.4, metalness: 0.25 });
+    const frontMat = new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.4, metalness: 0.2 });
+    const endMat = new THREE.MeshStandardMaterial({ color: 0xced4da, roughness: 0.6 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xf1f3f5, roughness: 0.5 });
+    const underMat = new THREE.MeshStandardMaterial({ color: 0x495057, roughness: 0.85 });
+    const acMat = new THREE.MeshStandardMaterial({ color: 0xdee2e6, roughness: 0.6 });
+    const pantMat = new THREE.MeshStandardMaterial({ color: 0x6c757d, metalness: 0.5, roughness: 0.4 });
+
+    // 夜間に車内が暖かく光るように少し発光させる
+    KenSphere.WorldRegistry.registerNightEmissive(sideMat, 0xfff3bf, 0.42);
+    KenSphere.WorldRegistry.registerNightEmissive(frontMat, 0xffec99, 0.5);
+
+    const cars = [];
+    for (let i = 0; i < 4; i++) {
+      const car = new THREE.Group();
+      const isHead = i === 0;
+      const isTail = i === 3;
+
+      // BoxGeometry の面順: +X, -X, +Y, -Y, +Z(進行方向前), -Z(後)
+      const mats = [
+        sideMat,
+        sideMat,
+        roofMat,
+        underMat,
+        isHead ? frontMat : endMat,
+        isTail ? frontMat : endMat
+      ];
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.25, 5.0), mats);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      car.add(body);
+
+      // 床下台車・車輪風ブロック
+      const bogie1 = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.42, 1.3), underMat);
+      bogie1.position.set(0, -1.16, 1.5);
+      const bogie2 = bogie1.clone();
+      bogie2.position.z = -1.5;
+      car.add(bogie1, bogie2);
+
+      // 屋上クーラーユニット
+      const ac = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.28, 2.2), acMat);
+      ac.position.set(0, 1.24, 0);
+      car.add(ac);
+
+      // 中間車（2両目）にパンタグラフ
+      if (i === 1) {
+        const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.7), pantMat);
+        pBase.position.set(0, 1.2, 1.5);
+        const pArm1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.65, 0.08), pantMat);
+        pArm1.position.set(0, 1.48, 1.35);
+        pArm1.rotation.x = 0.45;
+        const pTop = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.07, 0.14), pantMat);
+        pTop.position.set(0, 1.78, 1.5);
+        car.add(pBase, pArm1, pTop);
+      }
+
+      // 先頭車にヘッドライトの光玉、最後尾に赤いテールライト
+      if (isHead) {
+        const hlMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0xfff3bf,
+          emissiveIntensity: 1.0
+        });
+        [-0.6, 0.6].forEach((hx) => {
+          const hl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), hlMat);
+          hl.position.set(hx, -0.45, 2.52);
+          car.add(hl);
+        });
+      }
+      if (isTail) {
+        const tlMat = new THREE.MeshStandardMaterial({
+          color: 0xff5252,
+          emissive: 0xff1744,
+          emissiveIntensity: 1.2
+        });
+        [-0.6, 0.6].forEach((tx) => {
+          const tl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), tlMat);
+          tl.position.set(tx, -0.45, -2.52);
+          car.add(tl);
+        });
+      }
+
+      cars.push(car);
+    }
+
+    return {
+      id: id,
+      cars: cars,
+      theta: initialTheta,
+      speed: 10.6 / R,
+      stopTimer: 0,
+      cooldown: 0,
+      lastStationName: '',
+      justStoppedAt: null
+    };
+  }
+
+  /**
+   * 防音ガラスで囲まれた高架高速道路＋走るポップな車たちを構築
+   */
+  function buildSoundproofHighway(scene) {
+    const hwyGroup = new THREE.Group();
+    const hwyCircle = KenSphere.WorldRegistry.highwayCircle;
+    const railCircle = KenSphere.WorldRegistry.railCircle;
+
+    // 1. 高架コンクリート橋桁（路面下）
+    const girderProfile = [
+      { x: -3.5, y: HWY_ALT - 0.1 },
+      { x: -3.5, y: HWY_ALT - 0.72 },
+      { x: -2.4, y: HWY_ALT - 1.15 },
+      { x: 2.4, y: HWY_ALT - 1.15 },
+      { x: 3.5, y: HWY_ALT - 0.72 },
+      { x: 3.5, y: HWY_ALT - 0.1 }
+    ];
+    const girderGeo = buildGreatCircleProfileGeometry(hwyCircle, girderProfile, 144, 1, false);
+    const girderMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78, side: THREE.DoubleSide });
+    const girderMesh = new THREE.Mesh(girderGeo, girderMat);
+    girderMesh.castShadow = true;
+    girderMesh.receiveShadow = true;
+    hwyGroup.add(girderMesh);
+
+    // 2. アスファルト路面（2車線＋中央線）
+    const roadProfile = [
+      { x: -3.35, y: HWY_ALT, u: 0 },
+      { x: 3.35, y: HWY_ALT, u: 1 }
+    ];
+    const roadGeo = buildGreatCircleProfileGeometry(hwyCircle, roadProfile, 144, 1, false);
+    const roadTex = KenTextures.createHighwayRoadTexture();
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: roadTex,
+      roughness: 0.85,
+      side: THREE.DoubleSide
+    });
+    const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+    roadMesh.receiveShadow = true;
+    hwyGroup.add(roadMesh);
+
+    // 3. 両サイドの下部ガード壁（パステルライトグレー＋ミント帯）
+    const guardMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65, side: THREE.DoubleSide });
+    [-1, 1].forEach((side) => {
+      const gProf = [
+        { x: side * 3.55, y: HWY_ALT - 0.15 },
+        { x: side * 3.55, y: HWY_ALT + 0.85 },
+        { x: side * 3.25, y: HWY_ALT + 0.85 },
+        { x: side * 3.25, y: HWY_ALT - 0.05 }
+      ];
+      // 面法線が外向きになるように右側と左側で順序を調整
+      if (side < 0) gProf.reverse();
+      const gGeo = buildGreatCircleProfileGeometry(hwyCircle, gProf, 144, 1, true);
+      hwyGroup.add(new THREE.Mesh(gGeo, guardMat));
+    });
+
+    // 4. 象徴的な「防音ガラス壁（左右＋上部内向きカーブフード）」！
+    const glassTex = KenTextures.createSoundproofGlassTexture();
+    const glassMat = new THREE.MeshStandardMaterial({
+      map: glassTex,
+      color: 0xd0f4ff,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.15,
+      metalness: 0.25,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+
+    [-1, 1].forEach((side) => {
+      // 下から真っすぐ上がり、上部で道路内側へ丸くカーブする防音ガラスフード断面
+      const glassProf = [
+        { x: side * 3.4, y: HWY_ALT + 0.82, u: 0.0 },
+        { x: side * 3.45, y: HWY_ALT + 2.25, u: 0.45 },
+        { x: side * 3.1, y: HWY_ALT + 3.25, u: 0.75 },
+        { x: side * 2.25, y: HWY_ALT + 3.78, u: 1.0 }
+      ];
+      if (side < 0) glassProf.reverse();
+      const glassGeo = buildGreatCircleProfileGeometry(hwyCircle, glassProf, 144, 1, false);
+      const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+      hwyGroup.add(glassMesh);
+    });
+
+    // 5. 防音ガラスを支える白いアルミアーチフレーム（60か所）＆夜間街灯（20か所）
+    const ribMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.3 });
+    const hwyLampMat = new THREE.MeshStandardMaterial({ color: 0xffe8cc, roughness: 0.3 });
+    KenSphere.WorldRegistry.registerNightEmissive(hwyLampMat, 0xffd43b, 1.7);
+
+    const ribCount = 60;
+    for (let i = 0; i < ribCount; i++) {
+      const theta = (i / ribCount) * Math.PI * 2;
+      const frame = new THREE.Group();
+
+      [-1, 1].forEach((side) => {
+        // 垂直フレーム
+        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.55, 0.16), ribMat);
+        vBar.position.set(side * 3.44, HWY_ALT + 1.55, 0);
+        frame.add(vBar);
+        // 上部カーブフレーム
+        const cBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.16), ribMat);
+        cBar.position.set(side * 2.95, HWY_ALT + 3.0, 0);
+        cBar.rotation.z = side * 0.62;
+        frame.add(cBar);
+      });
+
+      // 3本ごとに高速道路の街灯を設置
+      if (i % 3 === 0) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.24), hwyLampMat);
+        lamp.position.set(0, HWY_ALT + 3.65, 0);
+        frame.add(lamp);
+        // 中央をつなぐ細い天井バー
+        const topTie = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.1, 0.12), ribMat);
+        topTie.position.set(0, HWY_ALT + 3.74, 0);
+        frame.add(topTie);
+      }
+
+      hwyCircle.placeAtAngle(frame, theta, 0, 0);
+      hwyGroup.add(frame);
+    }
+
+    // 6. 高架橋脚（T字コンクリートピラー：総武線とぶつかる箇所は自動スキップ！）
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.8 });
+    const pillarCount = 34;
+    for (let i = 0; i < pillarCount; i++) {
+      const theta = (i / pillarCount) * Math.PI * 2;
+      const dir = hwyCircle.pointAt(theta);
+      // 線路（赤道）に近い場所は橋脚を置かずにロングスパン跨線橋にする！
+      if (railCircle.distanceFromDir(dir) < 5.8) continue;
+
+      const pillar = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.78, HWY_ALT - 0.8, 10), pillarMat);
+      shaft.position.y = (HWY_ALT - 0.8) * 0.5 - 0.2;
+      shaft.castShadow = true;
+      shaft.receiveShadow = true;
+      pillar.add(shaft);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.65, 1.4), pillarMat);
+      cap.position.y = HWY_ALT - 1.1;
+      pillar.add(cap);
+
+      hwyCircle.placeAtAngle(pillar, theta, 0, 0);
+      hwyGroup.add(pillar);
+
+      // 橋脚の足元をコライダーに登録
+      KenSphere.WorldRegistry.addCircleCollider(dir, 0.9, HWY_ALT, 'highway-pillar');
+    }
+
+    // 7. 高速道路を走るポップな車たち（上り7台＋下り7台＝14台）
+    const carPalette = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x38d9a9, 0xf783ac, 0xff922b, 0x9775fa, 0xffffff];
+    const vehicles = [];
+    for (let i = 0; i < 14; i++) {
+      const lane = i < 7 ? 1 : -1; // +1: 外回り、-1: 内回り
+      const isTruck = i % 5 === 0;
+      const color = isTruck ? 0xffffff : carPalette[i % carPalette.length];
+      const mesh = buildPopVehicle(color, isTruck, lane === -1);
+      const baseTheta = ((i % 7) / 7) * Math.PI * 2 + (lane < 0 ? 0.25 : 0);
+      const speed = (14 + (i % 3) * 2.8) / (R + HWY_ALT);
+
+      hwyGroup.add(mesh);
+      vehicles.push({
+        mesh,
+        lane,
+        theta: baseTheta,
+        speed: speed * lane,
+        lateralOffset: lane * 1.55
+      });
+    }
+
+    scene.add(hwyGroup);
+
+    function update(dt) {
+      vehicles.forEach((v) => {
+        v.theta = (v.theta + v.speed * dt + Math.PI * 2) % (Math.PI * 2);
+        hwyCircle.placeAtAngle(v.mesh, v.theta, HWY_ALT + 0.08, v.lateralOffset, R);
+      });
+    }
+
+    return {
+      group: hwyGroup,
+      update,
+      hwyCircle
+    };
+  }
+
+  /** 高速道路を走るポップな車・トラックの3Dモデル */
+  function buildPopVehicle(colorHex, isTruck, reverseDir) {
+    const g = new THREE.Group();
+    const inner = new THREE.Group();
+    if (reverseDir) inner.rotation.y = Math.PI;
+    g.add(inner);
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45, metalness: 0.15 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.2, metalness: 0.4 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.9 });
+    const headMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff9db,
+      emissiveIntensity: 0.9
+    });
+    const tailMat = new THREE.MeshStandardMaterial({
+      color: 0xff5252,
+      emissive: 0xff1744,
+      emissiveIntensity: 1.0
+    });
+
+    if (isTruck) {
+      // かわいい配達トラック
+      const cargo = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.55, 2.3), bodyMat);
+      cargo.position.set(0, 1.05, -0.45);
+      inner.add(cargo);
+      // 荷台のポップなライン
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(1.58, 0.28, 2.32),
+        new THREE.MeshStandardMaterial({ color: 0x38d9a9 })
+      );
+      stripe.position.set(0, 1.05, -0.45);
+      inner.add(stripe);
+
+      const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 1.25, 1.05),
+        new THREE.MeshStandardMaterial({ color: 0x4dabf7, roughness: 0.45 })
+      );
+      cab.position.set(0, 0.9, 1.15);
+      inner.add(cab);
+
+      const wind = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.55, 0.08), glassMat);
+      wind.position.set(0, 1.12, 1.67);
+      inner.add(wind);
+    } else {
+      // ポップなコンパクトカー
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.68, 2.75), bodyMat);
+      lower.position.set(0, 0.56, 0);
+      inner.add(lower);
+
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.58, 1.45), bodyMat);
+      cabin.position.set(0, 1.14, -0.1);
+      inner.add(cabin);
+
+      const wind = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.42, 1.12), glassMat);
+      wind.position.set(0, 1.14, -0.05);
+      inner.add(wind);
+    }
+
+    // タイヤ4本
+    [[-0.72, 0.9], [0.72, 0.9], [-0.72, -0.9], [0.72, -0.9]].forEach(([tx, tz]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 8), tireMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(tx, 0.28, tz);
+      inner.add(wheel);
+    });
+
+    // ヘッドライト＆テールライト
+    const fz = isTruck ? 1.69 : 1.39;
+    const bz = isTruck ? -1.61 : -1.39;
+    [-0.45, 0.45].forEach((lx) => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.06), headMat);
+      hl.position.set(lx, 0.55, fz);
+      inner.add(hl);
+
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.06), tailMat);
+      tl.position.set(lx, 0.55, bz);
+      inner.add(tl);
+    });
+
+    return g;
+  }
+
+  global.KenInfra = {
+    HWY_ALT,
+    createGroundPatch,
+    buildPlanetBody,
+    buildClouds,
+    buildSobuLine,
+    buildSoundproofHighway
+  };
+})(window);

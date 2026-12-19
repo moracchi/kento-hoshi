@@ -1,0 +1,131 @@
+/* =========================================================
+   けんと星 - Web Audio API ポップ効果音シンセ
+   ========================================================= */
+
+(function (global) {
+  'use strict';
+
+  class SoundManager {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.lastStepTime = 0;
+      this.lastCrossingTime = 0;
+    }
+
+    /** ユーザー操作後に AudioContext を起動する（iOS Safari 完全対応） */
+    unlock() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      }
+      if (!this.ctx) return;
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      // iOS Safari で確実にオーディオ出力を解放するための無音1サンプル再生
+      if (!this._iosUnlocked) {
+        try {
+          const buf = this.ctx.createBuffer(1, 1, 22050);
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(this.ctx.destination);
+          src.start(0);
+          this._iosUnlocked = true;
+        } catch (e) {
+          // 失敗時は次のタッチで再試行
+        }
+      }
+    }
+
+    setMuted(m) {
+      this.muted = !!m;
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      if (!this.muted) {
+        this.unlock();
+        this.playClick();
+      }
+      return this.muted;
+    }
+
+    _playTone(freq, endFreq, duration, type, volume, delay) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime + (delay || 0);
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq && endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume || 0.1, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    playClick() {
+      this._playTone(540, 760, 0.08, 'triangle', 0.11);
+    }
+
+    playJump() {
+      this._playTone(300, 680, 0.16, 'sine', 0.13);
+    }
+
+    playLand() {
+      this._playTone(180, 95, 0.09, 'triangle', 0.09);
+    }
+
+    /** 歩行時のトコトコ足音 */
+    playStep(isDash) {
+      if (this.muted || !this.ctx) return;
+      const nowMs = performance.now();
+      const interval = isDash ? 210 : 320;
+      if (nowMs - this.lastStepTime < interval) return;
+      this.lastStepTime = nowMs;
+      const pitch = 210 + Math.random() * 55;
+      this._playTone(pitch, pitch * 0.72, 0.055, 'triangle', 0.05);
+    }
+
+    /** 総武線 乗車／発車メロディ風の爽やかなチャイム */
+    playTrainChime() {
+      const notes = [523.25, 659.25, 783.99, 1046.5]; // ド・ミ・ソ・高いド
+      notes.forEach((f, idx) => {
+        this._playTone(f, f, 0.24, 'triangle', 0.11, idx * 0.095);
+      });
+    }
+
+    /** 降車時のやさしい2音チャイム */
+    playTrainExit() {
+      this._playTone(659.25, 659.25, 0.16, 'sine', 0.1, 0);
+      this._playTone(523.25, 523.25, 0.22, 'sine', 0.1, 0.1);
+    }
+
+    /** 時間切替時のきらーん音 */
+    playTimeShift() {
+      this._playTone(587.33, 880, 0.18, 'sine', 0.09, 0);
+      this._playTone(880, 1174.66, 0.22, 'triangle', 0.08, 0.08);
+    }
+
+    /** 踏切カンカン音（電車が近いときだけ控えめに） */
+    playCrossingBell(volumeScale) {
+      if (this.muted || !this.ctx) return;
+      const nowMs = performance.now();
+      if (nowMs - this.lastCrossingTime < 560) return;
+      this.lastCrossingTime = nowMs;
+      const v = Math.min(0.08, 0.08 * (volumeScale || 0.5));
+      this._playTone(760, 755, 0.18, 'sine', v, 0);
+      this._playTone(1520, 1510, 0.14, 'triangle', v * 0.45, 0);
+    }
+  }
+
+  global.KenAudio = new SoundManager();
+})(window);

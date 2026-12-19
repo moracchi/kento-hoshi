@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="けんと星">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>けんと星 〜3Dぷらぷら星さんぽ〜</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 3D 描画用キャンバス -->
+  <canvas id="canvas3d"></canvas>
+
+  <!-- タイトル画面（背景でけんと星が回るライブビュー） -->
+  <div id="titleScreen" class="overlay-screen">
+    <div class="title-card">
+      <div class="title-badge">✨ 3D ほしさんぽ アプリ ✨</div>
+      <h1 class="title-logo">
+        <span class="logo-icon">🪐</span>
+        <span class="logo-text">けんと星</span>
+      </h1>
+      <p class="title-sub">
+        黄色い総武線と ガラスの高速道路が まわる<br>
+        ふしぎで ポップな まるい星を じゆうに 歩こう！
+      </p>
+      <div class="title-chips">
+        <span class="chip chip-yellow">🚃 総武線にのれる</span>
+        <span class="chip chip-blue">🛣️ 防音ガラス高速</span>
+        <span class="chip chip-pink">🏫 小学校・お店</span>
+        <span class="chip chip-purple">🌙 ひる・ゆう・よる</span>
+      </div>
+      <button id="btnStart" class="btn-start">
+        <span>🚶 ほしへ しゅっぱつ！</span>
+      </button>
+      <p class="title-hint">左手スティックで移動・画面スワイプでカメラ回転（PCキーボード対応）</p>
+    </div>
+  </div>
+
+  <!-- プレイ中 HUD -->
+  <div id="hud" class="hud hidden">
+    <!-- 左上：現在地＆ランドマーク表示 -->
+    <div class="hud-top-left">
+      <div id="areaBadge" class="area-badge">
+        <span id="areaIcon" class="area-icon">🚉</span>
+        <div class="area-text">
+          <div class="area-label">いまの ばしょ</div>
+          <div id="areaName" class="area-name">けんちゃん駅 まえ</div>
+        </div>
+      </div>
+
+      <!-- ランドマーク一覧ショートカット（方角ガイド） -->
+      <div class="compass-bar" id="compassBar" title="タップで ガイド先を きりかえ">
+        <span class="compass-arrow" id="compassArrow">▲</span>
+        <span class="compass-target" id="compassTarget">🏫 けんちゃん小学校まで 98m</span>
+      </div>
+    </div>
+
+    <!-- 右上：ツールボタン群 -->
+    <div class="hud-top-right">
+      <button id="btnTime" class="hud-btn" title="時間（ひる・ゆう・よる）をきりかえ [T]">
+        <span id="timeIcon">☀️</span>
+        <span id="timeLabel" class="btn-label">ひる</span>
+      </button>
+      <button id="btnCamera" class="hud-btn" title="視点をきりかえ [C]">
+        <span id="camIcon">🎥</span>
+        <span id="camLabel" class="btn-label">3にんしょう</span>
+      </button>
+      <button id="btnSound" class="hud-btn icon-only" title="おとの ON / OFF">
+        <span id="soundIcon">🔊</span>
+      </button>
+      <button id="btnHelp" class="hud-btn icon-only" title="あそびかた・操作方法">
+        <span>❓</span>
+      </button>
+    </div>
+
+    <!-- 上部中央：アナウンスバナー（駅到着・乗車時など） -->
+    <div id="announceBanner" class="announce-banner hidden">
+      <span id="announceText">🚃 総武線に のったよ！</span>
+    </div>
+
+    <!-- 下部中央：アクションボタン（総武線の乗降など） -->
+    <div class="hud-bottom-center">
+      <button id="btnTrainAction" class="btn-train hidden">
+        <span class="train-stripe"></span>
+        <span id="trainActionText">🚃 総武線にのる！（E）</span>
+      </button>
+    </div>
+
+    <!-- 左下：仮想ジョイスティック（タッチ＆マウス対応） -->
+    <div id="joystickArea" class="joystick-area" aria-label="移動スティック">
+      <div id="joystickBase" class="joystick-base">
+        <div class="joystick-arrows">
+          <span class="ja-u">▲</span>
+          <span class="ja-d">▼</span>
+          <span class="ja-l">◀</span>
+          <span class="ja-r">▶</span>
+        </div>
+        <div id="joystickKnob" class="joystick-knob"></div>
+      </div>
+    </div>
+
+    <!-- 右下：ジャンプ＆ダッシュボタン -->
+    <div class="action-pad">
+      <button id="btnDash" class="pad-btn pad-dash" title="ダッシュ [Shift]">
+        <span class="pad-emoji">💨</span>
+        <span class="pad-txt">ダッシュ</span>
+      </button>
+      <button id="btnJump" class="pad-btn pad-jump" title="ジャンプ [Space]">
+        <span class="pad-emoji">⬆️</span>
+        <span class="pad-txt">ジャンプ</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 操作説明モーダル -->
+  <div id="helpModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🪐 けんと星の あそびかた</h2>
+        <button id="btnCloseHelp" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <h3>🎮 操作方法（iPhone・iPad）</h3>
+          <div class="help-grid">
+            <div class="help-item"><strong>歩く・走る</strong><span>左下のスティックをドラッグ</span></div>
+            <div class="help-item"><strong>カメラ回転</strong><span>画面のあいている所をスワイプ</span></div>
+            <div class="help-item"><strong>ジャンプ</strong><span>右下の ⬆️ ボタン</span></div>
+            <div class="help-item"><strong>ダッシュ切替</strong><span>右下の 💨 ボタンをタップで ON/OFF</span></div>
+            <div class="help-item"><strong>総武線に乗る・降りる</strong><span>近づくと出る下の黄色いボタン</span></div>
+            <div class="help-item"><strong>視点きりかえ</strong><span>右上の 🎥 ボタン（3人称 / 1人称 / うちゅう）</span></div>
+            <div class="help-item"><strong>時間きりかえ</strong><span>右上の ☀️ ボタン（ひる / ゆう / よる）</span></div>
+          </div>
+        </div>
+        <div class="help-section">
+          <h3>🗺️ 星のみどころ</h3>
+          <ul class="spot-list">
+            <li><strong>🚃 黄色い総武線</strong>：星をぐるっと1周！ホームや線路近くで乗れるよ</li>
+            <li><strong>🛣️ 防音ガラス高速道路</strong>：透明な防音壁の中を車がビュンビュン走る！</li>
+            <li><strong>🏫 けんちゃん小学校</strong>：時計台とひろい校庭があるよ</li>
+            <li><strong>🏪 コンビニ・🍔 ファミレス</strong>：夜になるとあかりがピカッと光るよ</li>
+            <li><strong>📍 方角ガイド</strong>：左上の矢印バーをタップすると案内先が切り替わるよ</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnHelpOk" class="btn-modal-ok">わかった！あるきにいこう</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js 読み込み失敗時のエラー表示 -->
+  <div id="errorScreen" class="overlay-screen hidden">
+    <div class="title-card">
+      <h2 style="margin-top:0;">よみこみに しっぱいしました</h2>
+      <p>Three.js を読み込めませんでした。インターネット接続を確認して、ページを再読み込みしてください。</p>
+    </div>
+  </div>
+
+  <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/math-sphere.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world-infra.js"></script>
+  <script src="js/world-buildings.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
