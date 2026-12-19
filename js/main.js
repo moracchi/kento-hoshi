@@ -200,6 +200,22 @@
   miniGames.onProgressChange = syncStarUI;
   syncStarUI(miniGames.getStats());
 
+  /* ---------- エレベーター地中もぐり状態（applyTimeVisuals より前に初期化） ---------- */
+  let currentElevatorOrigin = 'north';
+  let isElevatorTraveling = false;
+  const elevRide = {
+    active: false,
+    from: 'north',
+    to: 'core',
+    startY: R,
+    endY: 0,
+    cabinY: R,
+    elapsed: 0,
+    duration: 3.2,
+    yaw: 0.4,
+    pitch: 0.14
+  };
+
   /* ---------- 昼・夕方・夜のプリセット ---------- */
   const TIME_MODES = [
     {
@@ -438,21 +454,6 @@
   });
 
   /* ---------- エレベーター行き先選択＆3D地中貫通もぐり演出 ---------- */
-  let currentElevatorOrigin = 'north';
-  let isElevatorTraveling = false;
-  const elevRide = {
-    active: false,
-    from: 'north',
-    to: 'core',
-    startY: R,
-    endY: 0,
-    cabinY: R,
-    elapsed: 0,
-    duration: 3.2,
-    yaw: 0.4,
-    pitch: 0.14
-  };
-
   function sideToShaftY(side) {
     if (side === 'north') return R - 0.5;
     if (side === 'south') return -(R - 0.5);
