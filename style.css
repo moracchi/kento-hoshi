@@ -500,6 +500,47 @@ body {
   border-color: #f06595;
 }
 
+.btn-pet-chip {
+  background: linear-gradient(180deg, #fff0f6, #fcc2d7);
+  border-color: #f783ac;
+}
+
+/* 電車乗車中のクラクション＆アナウンスボタン行 */
+.train-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-train-sub {
+  padding: 10px 16px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  font-family: var(--font-pop);
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2), 0 8px 18px rgba(0, 0, 0, 0.22);
+  transition: transform 0.08s ease;
+}
+
+.btn-train-sub:active {
+  transform: translateY(3px) scale(0.96);
+}
+
+.btn-horn {
+  background: linear-gradient(180deg, #ffd43b, #f59f00);
+  color: #4a2c00;
+}
+
+.btn-announce {
+  background: linear-gradient(180deg, #63e6be, #12b886);
+  color: #ffffff;
+}
+
 /* 左上：おつかいクエスト進行バナー */
 .quest-banner {
   display: flex;
@@ -1340,6 +1381,7 @@ body {
 .ic-card { border-color: #20c997; }
 .elev-floor-btn.floor-drive   { background: #fff5f5; border-color: #ff8787; color: #c92a2a; }
 .elev-floor-btn.floor-hwygame { background: #e3fafc; border-color: #3bc9db; color: #0b7285; }
+.elev-floor-btn.floor-walk    { background: #ebfbee; border-color: #69db7c; color: #2b8a3e; }
 
 /* =========================================================
    おつかいクエスト＆きせかえ・アイテム・ワープUI
@@ -1350,18 +1392,18 @@ body {
 
 .quest-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   margin-bottom: 12px;
 }
 
 .q-tab {
-  padding: 9px 6px;
+  padding: 8px 4px;
   border: 2px solid #dee2e6;
   border-radius: 13px;
   background: #f8f9fa;
   font-family: var(--font-pop);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   color: #495057;
   cursor: pointer;

@@ -236,6 +236,151 @@
   }
 
   /**
+   * 総武快速線（青×クリームのスカ色イメージ）側面テクスチャ
+   */
+  function createSobuRapidSideTexture() {
+    const c = makeCanvas(512, 192);
+    const ctx = c.getContext('2d');
+
+    // シルバー車体
+    const bodyGrad = ctx.createLinearGradient(0, 0, 0, 192);
+    bodyGrad.addColorStop(0, '#f1f3f5');
+    bodyGrad.addColorStop(0.5, '#dee2e6');
+    bodyGrad.addColorStop(1, '#ced4da');
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(0, 0, 512, 192);
+
+    // 上部：ロイヤルブルー＆クリーム細帯
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 14, 512, 11);
+    ctx.fillStyle = '#fff3bf';
+    ctx.fillRect(0, 25, 512, 7);
+
+    // 腰部：総武快速の象徴「青・クリーム・青」の3層帯！
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 120, 512, 12);
+    ctx.fillStyle = '#fff3bf';
+    ctx.fillRect(0, 132, 512, 14);
+    ctx.fillStyle = '#1e40af';
+    ctx.fillRect(0, 146, 512, 12);
+
+    // ドア3か所
+    const doorXs = [58, 224, 390];
+    doorXs.forEach((dx) => {
+      ctx.fillStyle = '#adb5bd';
+      ctx.fillRect(dx, 32, 64, 152);
+      ctx.fillStyle = '#e9ecef';
+      ctx.fillRect(dx + 3, 35, 58, 146);
+      ctx.fillStyle = '#868e96';
+      ctx.fillRect(dx + 31, 35, 2, 146);
+      // ドア部分の青×クリーム帯
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(dx + 3, 120, 58, 12);
+      ctx.fillStyle = '#fff3bf';
+      ctx.fillRect(dx + 3, 132, 58, 14);
+      ctx.fillStyle = '#1e40af';
+      ctx.fillRect(dx + 3, 146, 58, 12);
+      // ドア窓
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(dx + 8, 44, 20, 62);
+      ctx.fillRect(dx + 36, 44, 20, 62);
+      ctx.fillStyle = '#93c5fd';
+      ctx.fillRect(dx + 10, 46, 16, 58);
+      ctx.fillRect(dx + 38, 46, 16, 58);
+    });
+
+    // 客室窓
+    const winRanges = [[10, 40], [132, 82], [298, 82], [464, 38]];
+    winRanges.forEach(([wx, ww]) => {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(wx, 42, ww, 66);
+      ctx.fillStyle = '#60a5fa';
+      ctx.fillRect(wx + 3, 45, ww - 6, 60);
+      ctx.fillStyle = '#eff6ff';
+      ctx.fillRect(wx + 3, 45, ww - 6, 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.beginPath();
+      ctx.moveTo(wx + 8, 45);
+      ctx.lineTo(wx + 24, 45);
+      ctx.lineTo(wx + 12, 105);
+      ctx.lineTo(wx + 3, 105);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // 側面LED（快速オレンジ表示）
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(154, 15, 42, 12);
+    ctx.fillStyle = '#60a5fa';
+    ctx.fillRect(158, 18, 34, 6);
+
+    return canvasToTex(c, 1, 1);
+  }
+
+  /**
+   * 総武快速線 先頭・後尾フロントマスクテクスチャ（青×クリーム）
+   */
+  function createSobuRapidFrontTexture() {
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+
+    // 外枠：上品なクリーム＋深いロイヤルブルー
+    ctx.fillStyle = '#fff3bf';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 0, 256, 28);
+    ctx.fillRect(0, 156, 256, 46);
+    ctx.fillStyle = '#1e40af';
+    ctx.fillRect(0, 212, 256, 22);
+
+    // 銀色サイドトリム
+    ctx.fillStyle = '#e9ecef';
+    ctx.fillRect(0, 0, 14, 256);
+    ctx.fillRect(242, 0, 14, 256);
+
+    // 上部フロントガラス＆黒枠
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(20, 24, 216, 124);
+
+    // 運転席ガラス
+    ctx.fillStyle = '#60a5fa';
+    ctx.fillRect(30, 56, 196, 82);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(42, 56);
+    ctx.lineTo(96, 56);
+    ctx.lineTo(62, 138);
+    ctx.lineTo(30, 138);
+    ctx.closePath();
+    ctx.fill();
+
+    // 方向幕 LED「快速 けんと星」
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(42, 30, 172, 22);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('快速 けんと星', 128, 41);
+
+    // ヘッドライト＆テールライト
+    ctx.fillStyle = '#fff9db';
+    ctx.beginPath();
+    ctx.arc(54, 180, 14, 0, Math.PI * 2);
+    ctx.arc(202, 180, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // スカート
+    ctx.fillStyle = '#495057';
+    ctx.fillRect(14, 234, 228, 22);
+
+    return canvasToTex(c, 1, 1);
+  }
+
+  /**
    * 防音ガラスパネルテクスチャ（透明ブルーグリーン＋アルミ格子＋斜め光沢）
    */
   function createSoundproofGlassTexture() {
@@ -571,6 +716,8 @@
     createPlanetGroundTexture,
     createSobuSideTexture,
     createSobuFrontTexture,
+    createSobuRapidSideTexture,
+    createSobuRapidFrontTexture,
     createSoundproofGlassTexture,
     createHighwayRoadTexture,
     createBuildingWindowTexture,

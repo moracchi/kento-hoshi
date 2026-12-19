@@ -165,6 +165,10 @@
     colliders: [],
     /** 歩行可能な床面（駅ホームなど）一覧 { dir, right, forward, halfW, halfD, height } */
     walkablePads: [],
+    /** 歩いて昇降できる傾斜スロープ（高速ICランプ等）一覧 */
+    walkableRamps: [],
+    /** 高架高速道路の歩行高さ設定 */
+    highwayDeck: null,
     /** ランドマーク一覧（エリア表示・コンパスナビ用） { id, name, icon, dir, radius } */
     landmarks: [],
     /** 近づくとアクションボタンが出るスポット一覧（ミニゲーム・エレベーター等） */
@@ -180,6 +184,8 @@
     reset: function () {
       this.colliders = [];
       this.walkablePads = [];
+      this.walkableRamps = [];
+      this.highwayDeck = null;
       this.landmarks = [];
       this.interactables = [];
       this.nightEmissives = [];
@@ -224,6 +230,27 @@
         maxR: Math.hypot(halfW, halfD) + 1.0,
         height: height
       });
+    },
+
+    /** 歩いて昇降できるスロープ（ICランプなど）を登録 */
+    addWalkableRamp: function (ramp) {
+      this.walkableRamps.push({
+        originDir: ramp.originDir.clone().normalize(),
+        xAxis: ramp.xAxis.clone().normalize(),
+        fwd: ramp.fwd.clone().normalize(),
+        startX: ramp.startX,
+        startZ: ramp.startZ,
+        endX: ramp.endX,
+        endZ: ramp.endZ,
+        startH: ramp.startH,
+        endH: ramp.endH,
+        halfWidth: ramp.halfWidth || 1.9
+      });
+    },
+
+    /** 歩いて通行できる高架高速道路デッキを登録 */
+    setHighwayDeck: function (height, halfWidth) {
+      this.highwayDeck = { height: height, halfWidth: halfWidth || 3.45 };
     },
 
     /** ランドマーク登録 */
@@ -290,10 +317,12 @@
       });
     },
 
-    /** 指定位置の地面高さを求める（通常0、駅ホームの上ならホーム高さ） */
+    /** 指定位置の地面高さを求める（通常0、駅ホーム・ICスロープ・高架高速道路の上ならその高さ） */
     getGroundHeight: function (upDir, currentAltitude) {
       let ground = 0;
       const pVec = upDir.clone().multiplyScalar(PLANET_RADIUS);
+
+      // 1. 駅ホーム等の水平パッド
       for (let i = 0; i < this.walkablePads.length; i++) {
         const pad = this.walkablePads[i];
         const dist = arcDistance(upDir, pad.dir);
@@ -302,12 +331,46 @@
         const lx = delta.dot(pad.right);
         const lz = delta.dot(pad.forward);
         if (Math.abs(lx) <= pad.halfW && Math.abs(lz) <= pad.halfD) {
-          // 段差が低いか、上から乗る場合のみホーム高さを採用
-          if (currentAltitude >= pad.height - 0.85) {
+          if (currentAltitude >= pad.height - 0.95) {
             ground = Math.max(ground, pad.height);
           }
         }
       }
+
+      // 2. 高速道路ICの徒歩昇降スロープ（地上 0m ⇄ 高架 6.2m を歩いて登り降り！）
+      for (let i = 0; i < this.walkableRamps.length; i++) {
+        const rmp = this.walkableRamps[i];
+        if (arcDistance(upDir, rmp.originDir) > 18) continue;
+        const delta = pVec.clone().sub(rmp.originDir.clone().multiplyScalar(PLANET_RADIUS));
+        const lx = delta.dot(rmp.xAxis);
+        const lz = delta.dot(rmp.fwd);
+        const dx = rmp.endX - rmp.startX;
+        const dz = rmp.endZ - rmp.startZ;
+        const lenSq = dx * dx + dz * dz;
+        if (lenSq < 1e-4) continue;
+        const t = ((lx - rmp.startX) * dx + (lz - rmp.startZ) * dz) / lenSq;
+        if (t >= -0.1 && t <= 1.1) {
+          const ct = THREE.MathUtils.clamp(t, 0, 1);
+          const projX = rmp.startX + dx * ct;
+          const projZ = rmp.startZ + dz * ct;
+          const perp = Math.hypot(lx - projX, lz - projZ);
+          if (perp <= rmp.halfWidth) {
+            const rampH = THREE.MathUtils.lerp(rmp.startH, rmp.endH, ct);
+            if (currentAltitude >= rampH - 1.35) {
+              ground = Math.max(ground, rampH);
+            }
+          }
+        }
+      }
+
+      // 3. 高架高速道路の本線デッキ（スロープや大ジャンプで上がれば歩いて1周できる！）
+      if (this.highwayDeck && currentAltitude >= this.highwayDeck.height - 1.35) {
+        const distHwy = this.highwayCircle.distanceFromDir(upDir);
+        if (distHwy <= this.highwayDeck.halfWidth) {
+          ground = Math.max(ground, this.highwayDeck.height);
+        }
+      }
+
       return ground;
     },
 

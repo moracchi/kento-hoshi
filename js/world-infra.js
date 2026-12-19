@@ -302,10 +302,10 @@
       railGroup.add(gantry);
     }
 
-    // 5. 駅ホーム（2駅：けんちゃん駅・しょうがっこうまえ駅）
+    // 5. 駅ホーム（2駅：けんちゃん駅・しょうがっこうまえ駅＋発車ベルスイッチ！）
     const stations = [
-      { id: 'st-kenchan', name: 'けんちゃん駅', signTitle: 'けんちゃん', signSub: 'Kenchan', theta: 0 },
-      { id: 'st-school', name: 'しょうがっこうまえ駅', signTitle: 'しょうがっこうまえ', signSub: 'Shogakkomae', theta: Math.PI }
+      { id: 'st-kenchan', name: 'けんちゃん駅', signTitle: 'けんちゃん', signSub: 'Kenchan', theta: 0, melodyId: 0 },
+      { id: 'st-school', name: 'しょうがっこうまえ駅', signTitle: 'しょうがっこうまえ', signSub: 'Shogakkomae', theta: Math.PI, melodyId: 1 }
     ];
 
     stations.forEach((st) => {
@@ -320,7 +320,8 @@
       // 駅の後ろ側の占有予約＆ランドマーク登録
       KenSphere.WorldRegistry.reserveSpot(stDir, 8.2);
       KenSphere.WorldRegistry.addLandmark(st.id, st.name, '🚉', stDir, 15);
-      // けんちゃん駅・しょうがっこうまえ駅のホームで総武線運転ミニゲームを遊べるように登録
+      // 駅ホーム南寄りで「総武線 ピタッとていしゃチャレンジ」ミニゲーム
+      const mgDir = stGroup.position.clone().addScaledVector(basis.fwd, -3.2).normalize();
       KenSphere.WorldRegistry.addInteractable({
         id: 'mg-train-' + st.id,
         type: 'minigame',
@@ -328,8 +329,23 @@
         label: st.name,
         buttonText: '🚃 総武線 ピタッとていしゃチャレンジ！',
         theme: 'train',
-        dir: stDir,
-        radius: 6.2
+        dir: mgDir,
+        radius: 4.5
+      });
+      // 駅ホーム北寄り（発車ベル柱前）で「🔔 発車ベルを鳴らす！」ギミック
+      const bellDir = stGroup.position.clone().addScaledVector(basis.fwd, 3.5).normalize();
+      KenSphere.WorldRegistry.addInteractable({
+        id: 'bell-' + st.id,
+        type: 'station-bell',
+        stationId: st.id,
+        stationName: st.name,
+        melodyId: st.melodyId,
+        theta: st.theta,
+        label: st.name + ' 発車ベル',
+        buttonText: '🔔 ' + st.name + ' 発車ベルを鳴らす！',
+        theme: 'train',
+        dir: bellDir,
+        radius: 4.8
       });
     });
 
@@ -349,10 +365,10 @@
       };
     });
 
-    // 7. 走る黄色い総武線（2編成・各4両編成！）
+    // 7. 走る総武線（1編成目：黄色い各駅停車 ／ 2編成目：青×クリームの総武快速線！速さは同じ）
     const trains = [
-      buildSobuTrain(0, 0.25),               // 1編成目：けんちゃん駅の少し手前から出発してすぐ到着！
-      buildSobuTrain(1, Math.PI + 0.25)      // 2編成目：反対側を同時運行
+      buildSobuTrain(0, 0.25, 'yellow'),         // 1編成目：黄色い総武線（各駅停車）
+      buildSobuTrain(1, Math.PI + 0.25, 'rapid') // 2編成目：青×クリームの総武快速線！
     ];
     trains.forEach((tr) => {
       tr.cars.forEach((car) => railGroup.add(car));
@@ -482,12 +498,36 @@
       return { train: bestTrain, distance: bestDist };
     }
 
+    /** 駅の発車ベルが押された時、停車中の電車を即座に発車させる */
+    function ringStationBell(stationTheta) {
+      let departedTrain = null;
+      trains.forEach((tr) => {
+        const trainCenter = tr.theta - carSpacingAngle * 1.5;
+        if (tr.stopTimer > 0 && Math.abs(angleDiff(trainCenter, stationTheta)) < 0.14) {
+          tr.stopTimer = 0.35; // メロディ直後にドア閉→発車！
+          departedTrain = tr;
+        }
+      });
+      return departedTrain;
+    }
+
+    /** 電車クラクション時のヘッドライト瞬間パッシング演出 */
+    function flashTrainHeadlights(train) {
+      if (!train || !train.headlightMats) return;
+      train.headlightMats.forEach((m) => { m.emissiveIntensity = 3.2; });
+      setTimeout(() => {
+        train.headlightMats.forEach((m) => { m.emissiveIntensity = 1.0; });
+      }, 360);
+    }
+
     return {
       group: railGroup,
       trains,
       stations,
       update,
       findNearestTrain,
+      ringStationBell,
+      flashTrainHeadlights,
       railCircle
     };
   }
@@ -584,6 +624,25 @@
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 8.0), lampMat);
     lamp.position.set(0.1, 3.64, 0);
     g.add(lamp);
+
+    // 発車ベルスイッチ柱（ホーム北寄り z = +3.5 付近にJR駅風の黄色い押しボタン柱！）
+    const bellPole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.09, 1.65, 8),
+      new THREE.MeshStandardMaterial({ color: 0x495057 })
+    );
+    bellPole.position.set(0.6, 1.55, 3.5);
+    const bellBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.44, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.4 })
+    );
+    bellBox.position.set(0.6, 2.15, 3.5);
+    const bellBtn = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.09, 0.08, 10),
+      new THREE.MeshStandardMaterial({ color: 0x20c997, emissive: 0x20c997, emissiveIntensity: 0.7 })
+    );
+    bellBtn.rotation.z = Math.PI / 2;
+    bellBtn.position.set(0.42, 2.18, 3.5);
+    g.add(bellPole, bellBox, bellBtn);
 
     return g;
   }
@@ -706,10 +765,11 @@
     return { group, bars, lampsA, lampsB };
   }
 
-  /** 総武線4両編成の3Dモデル生成 */
-  function buildSobuTrain(id, initialTheta) {
-    const sideTex = KenTextures.createSobuSideTexture();
-    const frontTex = KenTextures.createSobuFrontTexture();
+  /** 総武線4両編成の3Dモデル生成（variant: 'yellow' = 黄色各停 / 'rapid' = 青×クリーム総武快速） */
+  function buildSobuTrain(id, initialTheta, variant) {
+    const isRapid = variant === 'rapid';
+    const sideTex = isRapid ? KenTextures.createSobuRapidSideTexture() : KenTextures.createSobuSideTexture();
+    const frontTex = isRapid ? KenTextures.createSobuRapidFrontTexture() : KenTextures.createSobuFrontTexture();
 
     const sideMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.4, metalness: 0.25 });
     const frontMat = new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.4, metalness: 0.2 });
@@ -720,10 +780,11 @@
     const pantMat = new THREE.MeshStandardMaterial({ color: 0x6c757d, metalness: 0.5, roughness: 0.4 });
 
     // 夜間に車内が暖かく光るように少し発光させる
-    KenSphere.WorldRegistry.registerNightEmissive(sideMat, 0xfff3bf, 0.42);
-    KenSphere.WorldRegistry.registerNightEmissive(frontMat, 0xffec99, 0.5);
+    KenSphere.WorldRegistry.registerNightEmissive(sideMat, isRapid ? 0xd0ebff : 0xfff3bf, 0.42);
+    KenSphere.WorldRegistry.registerNightEmissive(frontMat, isRapid ? 0xa5d8ff : 0xffec99, 0.5);
 
     const cars = [];
+    const headlightMats = [];
     for (let i = 0; i < 4; i++) {
       const car = new THREE.Group();
       const isHead = i === 0;
@@ -774,6 +835,7 @@
           emissive: 0xfff3bf,
           emissiveIntensity: 1.0
         });
+        headlightMats.push(hlMat);
         [-0.6, 0.6].forEach((hx) => {
           const hl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), hlMat);
           hl.position.set(hx, -0.45, 2.52);
@@ -798,7 +860,10 @@
 
     return {
       id: id,
+      variant: isRapid ? 'rapid' : 'yellow',
+      name: isRapid ? '総武快速線（青×クリーム）' : '総武線（きいろ）',
       cars: cars,
+      headlightMats: headlightMats,
       theta: initialTheta,
       speed: 10.6 / R,
       stopTimer: 0,
@@ -954,7 +1019,10 @@
       KenSphere.WorldRegistry.addCircleCollider(dir, 0.9, HWY_ALT, 'highway-pillar');
     }
 
-    // 7. 高速道路IC（インターチェンジ×2か所：ランプスロープ＋ETC料金所＋マイカー発進所！）
+    // 高架高速道路の本線を歩いて通行できるようデッキ登録！
+    KenSphere.WorldRegistry.setHighwayDeck(HWY_ALT + 0.08, 3.55);
+
+    // 7. 高速道路IC（インターチェンジ×2か所：歩いて登れるランプスロープ＋ETC料金所＋マイカー発進所！）
     const icConfigs = [
       { id: 'ic-south', name: 'けんとみなみIC', theta: 2.68, side: 1 },
       { id: 'ic-north', name: 'けんときたIC', theta: -0.58, side: 1 }
@@ -965,8 +1033,23 @@
       const basis = hwyCircle.placeAtAngle(icObj.group, cfg.theta, 0, 0, R);
       hwyGroup.add(icObj.group);
 
+      // 徒歩で地上(x=10.8, z=2.4)から高架本線(x=3.0, z=-5.5)へ登れるスロープを登録！
+      const originDir = hwyCircle.pointAt(cfg.theta);
+      KenSphere.WorldRegistry.addWalkableRamp({
+        originDir: originDir,
+        xAxis: basis.xAxis,
+        fwd: basis.fwd,
+        startX: 10.8,
+        startZ: 2.6,
+        endX: 2.9,
+        endZ: -5.6,
+        startH: 0.05,
+        endH: HWY_ALT + 0.1,
+        halfWidth: 2.15
+      });
+
       // IC地上料金所（ローカル +X = 11.2, +Z = 3.2 付近）の球面方向を求める
-      const basePos = hwyCircle.pointAt(cfg.theta).multiplyScalar(R);
+      const basePos = originDir.clone().multiplyScalar(R);
       const entryDir = basePos.clone()
         .addScaledVector(basis.xAxis, 11.2)
         .addScaledVector(basis.fwd, 3.2)
@@ -980,7 +1063,7 @@
         icId: cfg.id,
         theta: cfg.theta,
         label: cfg.name,
-        buttonText: '🚗 ' + cfg.name + '（車で高速を走る！）',
+        buttonText: '🚗 ' + cfg.name + '（車で走る／ミニゲーム）',
         theme: 'highway',
         dir: entryDir,
         radius: 7.4
@@ -1076,27 +1159,33 @@
     const greenMat = new THREE.MeshStandardMaterial({ color: 0x2b8a3e, roughness: 0.45 });
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
 
-    // 高架本線(x=3.4, y=6.2, z=-5.5)から地上料金所(x=10.8, y=0.1, z=2.5)へ降りる接続ランプスロープ
-    const steps = 8;
+    // 高架本線(x=3.0, y=6.2, z=-5.6)から地上料金所(x=10.8, y=0.05, z=2.6)へ降りる徒歩もOKな滑らか接続ランプ！
+    const steps = 14;
+    const rampGreenMat = new THREE.MeshStandardMaterial({ color: 0x38d9a9, roughness: 0.7 });
+    const rampYaw = Math.atan2(10.8 - 3.0, 2.6 - (-5.6));
     for (let i = 0; i < steps; i++) {
-      const t0 = i / steps;
-      const t1 = (i + 1) / steps;
-      const tm = (t0 + t1) * 0.5;
-      const sx = THREE.MathUtils.lerp(3.5, 10.6, tm);
-      const sz = THREE.MathUtils.lerp(-5.5, 2.2, tm);
+      const tm = (i + 0.5) / steps;
+      const sx = THREE.MathUtils.lerp(3.0, 10.8, tm);
+      const sz = THREE.MathUtils.lerp(-5.6, 2.6, tm);
       const drop = Math.sqrt(Math.max(1, R * R - (sx * sx + sz * sz))) - R;
-      const sy = THREE.MathUtils.lerp(HWY_ALT - 0.1, 0.12, tm) + drop;
+      const sy = THREE.MathUtils.lerp(HWY_ALT - 0.08, 0.06, tm) + drop;
 
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.42, 1.9), roadMat);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.36, 1.35), roadMat);
       seg.position.set(sx, sy, sz);
-      seg.rotation.y = Math.atan2(7.1, 7.7);
-      seg.rotation.x = 0.52;
+      seg.rotation.y = rampYaw;
+      seg.rotation.x = 0.46;
       seg.castShadow = true;
       seg.receiveShadow = true;
       g.add(seg);
 
-      // ランプを支える細めの支柱（途中3本）
-      if (i === 2 || i === 4 || i === 6) {
+      // 徒歩で登れることがわかる緑色の歩道ライン（ランプの片側）
+      const sideWalk = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 1.35), rampGreenMat);
+      sideWalk.position.set(sx + 0.95, sy + 0.18, sz - 0.85);
+      sideWalk.rotation.y = rampYaw;
+      sideWalk.rotation.x = 0.46;
+      g.add(sideWalk);
+
+      if (i === 3 || i === 7 || i === 11) {
         const h = Math.max(0.6, sy - drop);
         const p = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, h, 8), concreteMat);
         p.position.set(sx, drop + h * 0.5, sz);

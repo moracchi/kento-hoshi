@@ -46,6 +46,8 @@
   const coordsBox = document.getElementById('coordsBox');
   const speedoBox = document.getElementById('speedoBox');
 
+  const btnPatPet = document.getElementById('btnPatPet');
+  const petBtnIcon = document.getElementById('petBtnIcon');
   const btnWardrobe = document.getElementById('btnWardrobe');
   const questCountLabel = document.getElementById('questCountLabel');
   const btnRemoteFirework = document.getElementById('btnRemoteFirework');
@@ -72,6 +74,9 @@
   const announceBanner = document.getElementById('announceBanner');
   const announceText = document.getElementById('announceText');
 
+  const trainControlsRow = document.getElementById('trainControlsRow');
+  const btnTrainHorn = document.getElementById('btnTrainHorn');
+  const btnTrainAnnounce = document.getElementById('btnTrainAnnounce');
   const btnQuestAction = document.getElementById('btnQuestAction');
   const questActionText = document.getElementById('questActionText');
   const btnSpotAction = document.getElementById('btnSpotAction');
@@ -106,13 +111,15 @@
   const btnCloseIc = document.getElementById('btnCloseIc');
   const btnStartFreeDrive = document.getElementById('btnStartFreeDrive');
   const btnStartHwyGame = document.getElementById('btnStartHwyGame');
+  const btnWalkHighway = document.getElementById('btnWalkHighway');
 
-  // おつかい・きせかえ・アイテムモーダル
+  // おつかい・きせかえ・ペット・アイテムモーダル
   const questModal = document.getElementById('questModal');
   const btnCloseQuest = document.getElementById('btnCloseQuest');
   const questTabBtns = document.querySelectorAll('#questModal .q-tab');
   const questTabQuests = document.getElementById('questTabQuests');
   const questTabCostumes = document.getElementById('questTabCostumes');
+  const questTabPet = document.getElementById('questTabPet');
   const questTabItems = document.getElementById('questTabItems');
 
   // クエスト達成お祝いモーダル
@@ -224,6 +231,26 @@
   const secretBase = KenSecretBase.buildSecretBase(scene);
   const undergroundShaft = KenSecretBase.buildUndergroundShaft(scene);
   const player = new KenPlayer.SpherePlayer(scene);
+  const pet = new KenPet.CompanionPet(scene);
+
+  function syncPetUI() {
+    if (!btnPatPet || !petBtnIcon) return;
+    if (pet.type === 'none') {
+      btnPatPet.classList.add('hidden');
+    } else {
+      btnPatPet.classList.remove('hidden');
+      petBtnIcon.textContent = pet.type === 'dog' ? '🐶' : '🤖';
+    }
+  }
+  syncPetUI();
+
+  if (btnPatPet) {
+    btnPatPet.addEventListener('click', () => {
+      KenAudio.unlock();
+      const msg = pet.pat();
+      if (msg) showAnnounce(msg);
+    });
+  }
 
   /* ---------- おつかいクエスト＆きせかえ・アイテム管理 ---------- */
   const questMgr = new KenQuests.QuestManager(surfaceGroup, secretBase.group);
@@ -274,6 +301,7 @@
     questTabBtns.forEach((b) => b.classList.toggle('active', b.dataset.qtab === currentQuestTab));
     questTabQuests.classList.toggle('hidden', currentQuestTab !== 'quests');
     questTabCostumes.classList.toggle('hidden', currentQuestTab !== 'costumes');
+    if (questTabPet) questTabPet.classList.toggle('hidden', currentQuestTab !== 'pet');
     questTabItems.classList.toggle('hidden', currentQuestTab !== 'items');
 
     // 1. おつかいタブ
@@ -334,6 +362,40 @@
       cGrid.appendChild(card);
     });
     questTabCostumes.appendChild(cGrid);
+
+    // 2.5. ペットタブ（🐶 ぽち / 🤖 ミニロボ / おやすみ 切替＆なでなで）
+    if (questTabPet) {
+      questTabPet.innerHTML = '';
+      KenPet.PET_LIST.forEach((pt) => {
+        const active = pet.type === pt.id;
+        const row = document.createElement('div');
+        row.className = 'quest-row' + (active ? ' active' : '');
+        row.innerHTML =
+          '<div class="qr-icon">' + pt.icon + '</div>' +
+          '<div class="qr-info">' +
+            '<div class="qr-title">' + pt.name + '</div>' +
+            '<div class="qr-step">' + pt.desc + '</div>' +
+          '</div>' +
+          '<button class="qr-btn ' + (active ? 'equipped' : '') + '">' + (active ? 'いっしょ！' : 'えらぶ') + '</button>';
+        const btn = row.querySelector('.qr-btn');
+        if (btn) {
+          btn.addEventListener('click', () => {
+            KenAudio.unlock();
+            pet.setPetType(pt.id);
+            syncPetUI();
+            if (pt.id !== 'none') {
+              const msg = pet.pat();
+              if (msg) showAnnounce(msg);
+            } else {
+              KenAudio.playClick();
+              showAnnounce('💤 ペットをおうちでお留守番させたよ');
+            }
+            renderQuestModal();
+          });
+        }
+        questTabPet.appendChild(row);
+      });
+    }
 
     // 3. べんりアイテムタブ
     questTabItems.innerHTML = '';
@@ -430,6 +492,14 @@
       KenAudio.playClick();
       icModal.classList.add('hidden');
       miniGames.open('highway');
+    });
+  }
+  if (btnWalkHighway) {
+    btnWalkHighway.addEventListener('click', () => {
+      KenAudio.unlock();
+      KenAudio.playClick();
+      icModal.classList.add('hidden');
+      showAnnounce('🚶 となりの緑ライン坂道を そのまま歩いて高速道路にのぼれるよ！');
     });
   }
 
@@ -994,6 +1064,8 @@
       }
     } else if (e.code === 'KeyQ') {
       openQuestModal('quests');
+    } else if (e.code === 'KeyH') {
+      if (player.ridingTrain) triggerTrainHorn();
     } else if (e.code === 'KeyF') {
       triggerSpotAction();
     } else if (e.code === 'KeyC') {
@@ -1177,16 +1249,48 @@
     if (player.worldMode !== 'planet') return;
     KenAudio.unlock();
     if (player.ridingTrain) {
+      const name = player.ridingTrain.name || '電車';
       player.exitTrain(sobuLine.railCircle);
-      showAnnounce('🚶 総武線から おりたよ！');
+      showAnnounce('🚶 ' + name + 'から おりたよ！');
       return;
     }
     if (nearestTrainCache.train && nearestTrainCache.distance < 11.5) {
-      player.boardTrain(nearestTrainCache.train);
-      showAnnounce('🚃 総武線に のったよ！ ほしを1周しよう！');
+      const tr = nearestTrainCache.train;
+      player.boardTrain(tr);
+      showAnnounce('🚃 ' + (tr.name || '総武線') + 'に のったよ！ 📯クラクションも鳴らせるよ！');
     }
   }
   btnTrainAction.addEventListener('click', handleTrainAction);
+
+  /** 乗車中の電車クラクション（警笛＋ヘッドライト瞬間パッシング！） */
+  function triggerTrainHorn() {
+    if (!player.ridingTrain) return;
+    KenAudio.unlock();
+    const isRapid = player.ridingTrain.variant === 'rapid';
+    KenAudio.playTrainHorn(isRapid);
+    sobuLine.flashTrainHeadlights(player.ridingTrain);
+    showAnnounce(isRapid ? '📯 ブァ〜〜ン♪（総武快速線 警笛！）' : '📯 ファ〜〜ン♪（総武線 警笛！）');
+  }
+  if (btnTrainHorn) btnTrainHorn.addEventListener('click', triggerTrainHorn);
+
+  /** 乗車中の車内アナウンスギミック */
+  let announceMsgIdx = 0;
+  function triggerTrainAnnounce() {
+    if (!player.ridingTrain) return;
+    KenAudio.unlock();
+    KenAudio.playAnnounceChime();
+    const isRapid = player.ridingTrain.variant === 'rapid';
+    const lineName = isRapid ? '総武快速線（青×クリーム）' : '総武線各駅停車（きいろ）';
+    const lines = [
+      '📢 本日も ' + lineName + ' をご利用ありがとうございます！',
+      '📢 まもなく防音ガラス高速道路の下をくぐります！窓の外を見てね！',
+      '📢 次は けんちゃん駅・しょうがっこうまえ駅 方面へまいります！',
+      '📢 けんと星じゅんかん線です！お忘れ物のないようお気をつけください♪'
+    ];
+    showAnnounce(lines[announceMsgIdx % lines.length]);
+    announceMsgIdx++;
+  }
+  if (btnTrainAnnounce) btnTrainAnnounce.addEventListener('click', triggerTrainAnnounce);
 
   function triggerSpotAction() {
     if (player.worldMode === 'highway-drive') {
@@ -1209,6 +1313,14 @@
     } else if (sp.type === 'highway-ic') {
       resetJoystick({});
       openIcModal(sp);
+    } else if (sp.type === 'station-bell') {
+      KenAudio.playDepartureMelody(sp.melodyId);
+      const dep = sobuLine.ringStationBell(sp.theta);
+      if (dep) {
+        showAnnounce('🔔 ' + sp.stationName + ' 発車ベル♪ ドアがしまります！ ' + dep.name + ' 発車！');
+      } else {
+        showAnnounce('🔔 ' + sp.stationName + ' 発車メロディ♪ まもなく次の電車がまいります！');
+      }
     } else if (sp.type === 'firework') {
       buildings.launchFireworks(sp.dir);
       showAnnounce('🎆 けんと星の空に はなびを 3れんぱつ打ち上げたよ！');
@@ -1317,6 +1429,7 @@
       compassTarget.textContent = '🪙 コインをあつめて ほしを1周しよう！';
       compassArrow.style.transform = 'rotate(0deg)';
       btnTrainAction.classList.add('hidden');
+      if (trainControlsRow) trainControlsRow.classList.add('hidden');
       btnSpotAction.className = 'btn-spot theme-highway';
       spotActionText.textContent = '🛣️ 最寄りICで 車からおりる' + keySuffix;
       return;
@@ -1329,6 +1442,7 @@
       compassTarget.textContent = '🛗 エレベーターで 地上へ戻れるよ';
       compassArrow.style.transform = 'rotate(0deg)';
       btnTrainAction.classList.add('hidden');
+      if (trainControlsRow) trainControlsRow.classList.add('hidden');
 
       nearestSpotCache = secretBase.findNearestSpot(player.basePos.x, player.basePos.z);
       if (nearestSpotCache) {
@@ -1342,14 +1456,17 @@
 
     // 1. 地上の現在地エリア判定
     if (player.ridingTrain) {
-      areaIconEl.textContent = '🚃';
-      areaNameEl.textContent = '総武線 じょうしゃちゅう！';
       const tr = player.ridingTrain;
+      areaIconEl.textContent = tr.variant === 'rapid' ? '🚆' : '🚃';
+      areaNameEl.textContent = (tr.name || '総武線') + ' じょうしゃ中！';
       if (tr.justStoppedAt && tr.justStoppedAt !== player.lastAnnouncedStation) {
         player.lastAnnouncedStation = tr.justStoppedAt;
         KenAudio.playTrainChime();
         showAnnounce('🚉 まもなく「' + tr.justStoppedAt + '」に とまります');
       }
+    } else if (player.altitude > 4.2 && KenSphere.WorldRegistry.highwayCircle.distanceFromDir(player.up) < 4.2) {
+      areaIconEl.textContent = '🛣️';
+      areaNameEl.textContent = '防音ガラス高速（とほ散歩中！）';
     } else {
       let bestLm = null;
       let bestD = Infinity;
@@ -1396,17 +1513,21 @@
       btnSpotAction.classList.add('hidden');
     }
 
-    // 3. 総武線乗降ボタンの表示更新
+    // 3. 電車乗降＆クラクション・アナウンスボタンの表示更新
     nearestTrainCache = sobuLine.findNearestTrain(player.up);
     if (player.ridingTrain) {
       btnTrainAction.classList.remove('hidden');
       btnTrainAction.classList.add('riding');
-      trainActionText.textContent = '🚶 総武線から おりる' + keySuffix;
+      trainActionText.textContent = '🚶 ' + (player.ridingTrain.variant === 'rapid' ? '快速電車' : '総武線') + 'から おりる' + keySuffix;
+      if (trainControlsRow) trainControlsRow.classList.remove('hidden');
     } else if (nearestTrainCache.distance < 11.5) {
+      const isRapidNear = nearestTrainCache.train && nearestTrainCache.train.variant === 'rapid';
       btnTrainAction.classList.remove('hidden', 'riding');
-      trainActionText.textContent = '🚃 総武線に のる！' + keySuffix;
+      trainActionText.textContent = (isRapidNear ? '🚆 総武快速（青）に のる！' : '🚃 総武線（黄）に のる！') + keySuffix;
+      if (trainControlsRow) trainControlsRow.classList.add('hidden');
     } else {
       btnTrainAction.classList.add('hidden');
+      if (trainControlsRow) trainControlsRow.classList.add('hidden');
     }
 
     // 4. 方角コンパスガイド更新
@@ -1567,6 +1688,7 @@
     if (elevRide.active) {
       applyTimeVisuals(dt, false);
       updateElevatorRide(dt, elapsed);
+      pet.update(dt, elapsed, player, elevRide);
       renderer.render(scene, camera);
       return;
     }
@@ -1607,10 +1729,15 @@
 
       const isDash = dashToggle || !!(keys['ShiftLeft'] || keys['ShiftRight']);
       player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key, secretBase);
+      player.checkHighwayPedestrianBounce(dt, highway);
+      pet.update(dt, elapsed, player, elevRide);
       updateHUD();
     } else if (gameStarted && player.worldMode === 'planet' && player.ridingTrain) {
       // モーダル中は電車だけ位置同期
       player.update(dt, { moveX: 0, moveZ: 0, dash: false }, CAMERA_MODES[camModeIdx].key, secretBase);
+      pet.update(dt, elapsed, player, elevRide);
+    } else {
+      pet.update(dt, elapsed, player, elevRide);
     }
 
     if (announceTimer > 0) {

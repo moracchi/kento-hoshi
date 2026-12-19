@@ -202,6 +202,57 @@
       this._playTone(523.25, 783.99, 0.14, 'triangle', 0.11, 0.14);
       this._playTone(783.99, 1046.5, 0.18, 'sine', 0.11, 0.24);
     }
+
+    /** 電車のクラクション（警笛：黄色各停＝爽やか2和音 / 青快速＝重厚3和音） */
+    playTrainHorn(isRapid) {
+      if (isRapid) {
+        this._playTone(349.23, 346, 0.48, 'sawtooth', 0.075, 0);
+        this._playTone(440.0, 437, 0.48, 'triangle', 0.09, 0);
+        this._playTone(523.25, 520, 0.48, 'sawtooth', 0.06, 0);
+      } else {
+        this._playTone(440.0, 436, 0.42, 'sawtooth', 0.07, 0);
+        this._playTone(554.37, 550, 0.42, 'triangle', 0.095, 0);
+      }
+    }
+
+    /** 駅の発車ベル（JR総武線風メロディ：駅ごとに2種類） */
+    playDepartureMelody(melodyId) {
+      if (melodyId === 1) {
+        // しょうがっこうまえ駅：チャイム風のやさしいメロディ
+        const seq = [
+          [698.46, 0.00], [880.00, 0.16], [783.99, 0.32], [523.25, 0.48],
+          [523.25, 0.72], [783.99, 0.88], [880.00, 1.04], [698.46, 1.22]
+        ];
+        seq.forEach(([f, d]) => this._playTone(f, f, 0.26, 'triangle', 0.11, d));
+      } else {
+        // けんちゃん駅：さわやかな発車メロディ
+        const seq = [
+          [523.25, 0.00], [659.25, 0.12], [783.99, 0.24], [987.77, 0.36],
+          [1046.5, 0.50], [783.99, 0.66], [1046.5, 0.82]
+        ];
+        seq.forEach(([f, d]) => this._playTone(f, f, 0.24, 'triangle', 0.11, d));
+      }
+    }
+
+    /** 車内アナウンスチャイム（ピンポンパンポ〜ン） */
+    playAnnounceChime() {
+      const seq = [[659.25, 0], [523.25, 0.13], [587.33, 0.26], [392.0, 0.4]];
+      seq.forEach(([f, d]) => this._playTone(f, f, 0.22, 'sine', 0.11, d));
+    }
+
+    /** ペット：ワンちゃんの元気な鳴き声 */
+    playDogBark() {
+      this._playTone(460, 740, 0.09, 'triangle', 0.12, 0);
+      this._playTone(720, 420, 0.09, 'triangle', 0.1, 0.08);
+      this._playTone(500, 790, 0.09, 'triangle', 0.11, 0.2);
+    }
+
+    /** ペット：ミニロボのかわいい電子音 */
+    playRoboBeep() {
+      this._playTone(880, 1320, 0.08, 'sine', 0.1, 0);
+      this._playTone(1174.66, 1567.98, 0.1, 'triangle', 0.1, 0.09);
+      this._playTone(1567.98, 1046.5, 0.12, 'sine', 0.09, 0.19);
+    }
   }
 
   global.KenAudio = new SoundManager();

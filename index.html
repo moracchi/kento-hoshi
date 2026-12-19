@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -78,7 +78,10 @@
 
     <!-- 右上：ツールボタン群 -->
     <div class="hud-top-right">
-      <button id="btnWardrobe" class="hud-btn btn-quest-chip" title="おつかい・きせかえ・アイテム">
+      <button id="btnPatPet" class="hud-btn icon-only btn-pet-chip" title="ペットをなでなで！">
+        <span id="petBtnIcon">🐶</span>
+      </button>
+      <button id="btnWardrobe" class="hud-btn btn-quest-chip" title="おつかい・きせかえ・ペット">
         <span>🎒</span>
         <span id="questCountLabel">0/6</span>
       </button>
@@ -112,8 +115,12 @@
       <span id="announceText">🚃 総武線に のったよ！</span>
     </div>
 
-    <!-- 下部中央：アクションボタン群（おつかい / 総武線 / ミニゲーム / エレベーター） -->
+    <!-- 下部中央：アクションボタン群（おつかい / 電車クラクション＆アナウンス / 総武線 / ミニゲーム / エレベーター） -->
     <div class="hud-bottom-center">
+      <div id="trainControlsRow" class="train-controls-row hidden">
+        <button id="btnTrainHorn" class="btn-train-sub btn-horn">📯 クラクション</button>
+        <button id="btnTrainAnnounce" class="btn-train-sub btn-announce">📢 アナウンス</button>
+      </div>
       <button id="btnQuestAction" class="btn-quest-action hidden">
         <span id="questActionText">📦 おにぎりを受け取る！</span>
       </button>
@@ -271,6 +278,14 @@
           </span>
           <span class="ef-tag">ミニゲーム</span>
         </button>
+        <button id="btnWalkHighway" class="elev-floor-btn floor-walk">
+          <span class="ef-icon">🚶</span>
+          <span class="ef-info">
+            <strong>歩いて高速道路をのぼる！</strong>
+            <small>となりの緑ライン坂道から 歩いて防音ガラス高速を散歩できるよ！</small>
+          </span>
+          <span class="ef-tag">とほOK</span>
+        </button>
       </div>
     </div>
   </div>
@@ -299,16 +314,18 @@
   <div id="questModal" class="modal-backdrop hidden">
     <div class="modal-card quest-card">
       <div class="modal-head">
-        <h2>🎒 おつかい・きせかえ・アイテム</h2>
+        <h2>🎒 おつかい・きせかえ・ペット</h2>
         <button id="btnCloseQuest" class="btn-close-modal" aria-label="とじる">✕</button>
       </div>
       <div class="quest-tabs">
         <button class="q-tab active" data-qtab="quests">📜 おつかい</button>
         <button class="q-tab" data-qtab="costumes">👕 きせかえ</button>
+        <button class="q-tab" data-qtab="pet">🐾 ペット</button>
         <button class="q-tab" data-qtab="items">🧰 アイテム</button>
       </div>
       <div id="questTabQuests" class="q-tab-pane"></div>
       <div id="questTabCostumes" class="q-tab-pane hidden"></div>
+      <div id="questTabPet" class="q-tab-pane hidden"></div>
       <div id="questTabItems" class="q-tab-pane hidden"></div>
     </div>
   </div>
@@ -361,15 +378,16 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=9"></script>
-  <script src="js/textures.js?v=9"></script>
-  <script src="js/audio.js?v=9"></script>
-  <script src="js/world-infra.js?v=9"></script>
-  <script src="js/world-buildings.js?v=9"></script>
-  <script src="js/secret-base.js?v=9"></script>
-  <script src="js/minigames.js?v=9"></script>
-  <script src="js/quests.js?v=9"></script>
-  <script src="js/player.js?v=9"></script>
-  <script src="js/main.js?v=9"></script>
+  <script src="js/math-sphere.js?v=10"></script>
+  <script src="js/textures.js?v=10"></script>
+  <script src="js/audio.js?v=10"></script>
+  <script src="js/world-infra.js?v=10"></script>
+  <script src="js/world-buildings.js?v=10"></script>
+  <script src="js/secret-base.js?v=10"></script>
+  <script src="js/minigames.js?v=10"></script>
+  <script src="js/quests.js?v=10"></script>
+  <script src="js/pet.js?v=10"></script>
+  <script src="js/player.js?v=10"></script>
+  <script src="js/main.js?v=10"></script>
 </body>
 </html>

@@ -345,6 +345,7 @@
       this.doubleJumpUsed = false;
       this.gliding = false;
       this.rainbowHue = 0;
+      this.walkCarCooldown = 0;
 
       // 高速ドライブ状態
       this.driveHwy = null;
@@ -943,6 +944,26 @@
       this.parts.legR.rotation.x = -1.2;
       this.parts.armL.rotation.x = -0.95;
       this.parts.armR.rotation.x = -0.95;
+    }
+
+    /** 徒歩で高架高速道路上を歩いているときのAI走行車とのポヨン接触チェック */
+    checkHighwayPedestrianBounce(dt, highway) {
+      if (this.walkCarCooldown > 0) this.walkCarCooldown -= dt;
+      if (this.worldMode !== 'planet' || this.ridingTrain || !highway) return;
+      if (this.altitude < KenInfra.HWY_ALT - 0.6 || this.altitude > KenInfra.HWY_ALT + 1.4) return;
+      if (this.walkCarCooldown > 0) return;
+
+      const myPos = this.getWorldPosition();
+      const list = highway.vehicles || [];
+      for (let i = 0; i < list.length; i++) {
+        if (myPos.distanceTo(list[i].mesh.position) < 1.85) {
+          this.velY = 8.2;
+          this.grounded = false;
+          this.walkCarCooldown = 0.85;
+          KenAudio.playBoing();
+          break;
+        }
+      }
     }
 
     /** 現在のワールド3D座標（足元） */
