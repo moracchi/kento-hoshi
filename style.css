@@ -2031,7 +2031,6 @@ body.school-adventure .quest-banner,
 body.school-adventure .coords-box,
 body.school-adventure #btnPatPet,
 body.school-adventure #btnWardrobe,
-body.school-adventure #btnTime,
 body.school-adventure #btnRemoteFirework {
   display: none;
 }
@@ -2102,6 +2101,13 @@ body.school-adventure .hud-bottom-center {
   border: 3px solid #2f5d4a;
   color: #2b2000;
   box-shadow: 0 4px 0 #8a5a2c, 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+
+.sch-pill-map {
+  background: linear-gradient(180deg, #ebfbee, #b2f2bb);
+  border: 3px solid #2f9e44;
+  color: #1b4332;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
 }
 
 .sch-pill-exit {
@@ -2890,4 +2896,61 @@ body.school-adventure .btn-coin-chip .btn-label {
   font-size: 9.5px;
   font-weight: 900;
   color: #495057;
+}
+
+
+/* 🗺️ 校内フロアマップ＆スタンプラリー */
+.sch-map-board { width: min(520px, 95vw); }
+.sch-map-time {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #ffe066;
+  font-size: 12px;
+  font-weight: 900;
+}
+.sch-map-summary {
+  margin-bottom: 10px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #d8f5e3;
+  font-size: 12px;
+  font-weight: 800;
+}
+.sch-map-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  text-align: left;
+}
+.sch-map-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.94);
+  color: #212529;
+  font-family: var(--font-pop);
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: left;
+}
+.sch-map-row.stamped {
+  background: #ebfbee;
+  border-color: #69db7c;
+}
+.smr-ic { font-size: 20px; flex-shrink: 0; }
+.smr-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.smr-info strong { font-size: 12px; font-weight: 900; color: #212529; }
+.smr-info small { font-size: 10px; font-weight: 700; color: #495057; line-height: 1.25; }
+.smr-act { font-size: 10px; font-weight: 800; color: #868e96; text-align: right; flex-shrink: 0; line-height: 1.3; }
+.smr-act b { color: #1c7ed6; font-size: 11px; }
+
+@media (max-width: 560px) {
+  .sch-map-list { grid-template-columns: 1fr; }
 }

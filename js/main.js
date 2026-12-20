@@ -272,13 +272,21 @@
     resetJoystick({});
     surfaceGroup.visible = false;
     secretBase.setActive(false);
+    schoolInterior.setTimeMode(TIME_MODES[timeIndex].key);
     schoolInterior.setActive(true);
     const sp = schoolInterior.START_POS;
     player.enterSchoolInterior(sp.x, sp.z, sp.dirX, sp.dirZ);
     document.body.classList.add('in-school');
     applyTimeVisuals(1, true);
     camInitialized = false;
-    showAnnounce('🏫 けんちゃん小学校へ ようこそ！ 全11エリアを たんけんしよう！');
+    const tKey = TIME_MODES[timeIndex].key;
+    showAnnounce(
+      tKey === 'night'
+        ? '🌙 よるの けんちゃん小学校へ ようこそ！ ともだちは 下校して せんせいたちだけ のこっているよ！'
+        : (tKey === 'evening'
+          ? '🌇 ゆうがたの けんちゃん小学校へ ようこそ！ まどから ゆうやけが きれいだよ！'
+          : '🏫 けんちゃん小学校へ ようこそ！ 全11エリアを たんけんしよう！')
+    );
   }
 
   function exitSchoolInterior() {
@@ -982,6 +990,8 @@
 
   let timeIndex = 0;
   let currentNightGlow = 0;
+  const _schBgTmp = new THREE.Color();
+  const _schFogTmp = new THREE.Color();
 
   function applyTimeVisuals(dt, instant) {
     // エレベーター地中もぐり中は暗い地中背景＋霧なし
@@ -990,11 +1000,13 @@
       scene.fog.density = 0;
       return;
     }
-    // けんちゃん小学校 校内滞在中はあたたかい昼間の教室ライティングを維持
+    // けんちゃん小学校 校内滞在中は ☀️ひる / 🌇ゆう / 🌙よる の校内背景＆霧へなめらかに同期！
     if (player.worldMode === 'school-interior') {
-      scene.background.setHex(0xf1e7d0);
-      scene.fog.color.setHex(0xf1e7d0);
-      scene.fog.density = 0.0085;
+      const pr = schoolInterior.getTimePreset();
+      const k = instant ? 1 : Math.min(1, dt * 3.6);
+      scene.background.lerp(_schBgTmp.setHex(pr.bg), k);
+      scene.fog.color.lerp(_schFogTmp.setHex(pr.fog), k);
+      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, pr.fogDensity, k);
       return;
     }
     // 秘密基地に滞在中は専用宇宙空間背景を維持
@@ -1044,11 +1056,6 @@
 
   function cycleTimeMode() {
     KenAudio.unlock();
-    if (player.worldMode === 'school-interior') {
-      KenAudio.playClick();
-      showAnnounce('🏫 がっこうの中は いつでも あかるいよ！');
-      return;
-    }
     if (player.worldMode === 'secret-base') {
       const themeName = secretBase.cycleTheme();
       KenAudio.playTimeShift();
@@ -1060,7 +1067,18 @@
     const t = TIME_MODES[timeIndex];
     timeIconEl.textContent = t.icon;
     timeLabelEl.textContent = t.label;
-    showAnnounce(t.icon + ' 「' + t.label + '」の けんと星に なったよ！');
+    schoolInterior.setTimeMode(t.key);
+    if (player.worldMode === 'school-interior') {
+      showAnnounce(
+        t.key === 'night'
+          ? '🌙 「よる」の がっこうに なったよ！ せんせいたちだけ のこっているよ！'
+          : (t.key === 'evening'
+            ? '🌇 「ゆう」の がっこうに なったよ！ まどから ゆうやけが さしこむよ！'
+            : '☀️ 「ひる」の がっこうに なったよ！ ともだちも とうこうしてきたよ！')
+      );
+    } else {
+      showAnnounce(t.icon + ' 「' + t.label + '」の けんと星に なったよ！');
+    }
   }
 
   /* ---------- カメラ3モード管理 ---------- */

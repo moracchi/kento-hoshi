@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -403,9 +403,10 @@
     <div id="schoolBroadcast" class="sch-broadcast hidden"></div>
     <div id="schoolToast" class="sch-toast hidden"></div>
 
-    <!-- フリー探検中トップバー（どこからでも3D大ぼうけん開始＆外へ出る） -->
+    <!-- フリー探検中トップバー（どこからでも3D大ぼうけん開始＆校内マップ＆外へ出る） -->
     <div id="schoolTopBar" class="sch-topbar hidden">
       <button id="schBtnOpenCourse" class="sch-pill-btn sch-pill-start">✏️ 3Dさんすう大ぼうけん！</button>
+      <button id="schBtnFloorMap" class="sch-pill-btn sch-pill-map">🗺️ マップ</button>
       <button id="schBtnQuickExit" class="sch-pill-btn sch-pill-exit">🚪 そとへ でる</button>
     </div>
 
@@ -426,6 +427,7 @@
         </div>
       </div>
       <div class="sch-adv-tools">
+        <button id="schBtnFloorMapAdv" class="sch-mini-btn" title="校内フロアマップ">🗺️</button>
         <button id="schBtnVoiceHud" class="sch-mini-btn" title="よみあげ ON/OFF">🗣️</button>
         <button id="schBtnStopAdv" class="sch-mini-btn sch-mini-stop" title="じゆうたんけんにもどる">やめる</button>
       </div>
@@ -450,6 +452,17 @@
         <div id="schDlgName" class="sch-dlg-name">👩‍🏫 2ねん1くみの せんせい</div>
         <div id="schDlgText" class="sch-dlg-text"></div>
         <div class="sch-dlg-next">▼ タップで つぎへ</div>
+      </div>
+    </div>
+
+    <!-- 🗺️ 校内フロアマップ＆11エリアスタンプラリー モーダル -->
+    <div id="schoolMapModal" class="sch-modal hidden">
+      <div class="sch-board sch-map-board">
+        <button id="schBtnCloseMap" class="sch-close" aria-label="とじる">✕</button>
+        <h2>🗺️ けんちゃん小学校 校内マップ</h2>
+        <div id="schMapTimeBadge" class="sch-map-time">☀️ いまは ひる</div>
+        <div id="schMapSummary" class="sch-map-summary">🎯 校内スタンプラリー：0 / 11 エリア</div>
+        <div id="schMapList" class="sch-map-list"></div>
       </div>
     </div>
 
@@ -534,18 +547,18 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=12"></script>
-  <script src="js/textures.js?v=12"></script>
-  <script src="js/audio.js?v=12"></script>
-  <script src="js/world-infra.js?v=12"></script>
-  <script src="js/world-buildings.js?v=12"></script>
-  <script src="js/secret-base.js?v=12"></script>
-  <script src="js/school-interior.js?v=12"></script>
-  <script src="js/minigames.js?v=12"></script>
-  <script src="js/shop.js?v=12"></script>
-  <script src="js/quests.js?v=12"></script>
-  <script src="js/pet.js?v=12"></script>
-  <script src="js/player.js?v=12"></script>
-  <script src="js/main.js?v=12"></script>
+  <script src="js/math-sphere.js?v=13"></script>
+  <script src="js/textures.js?v=13"></script>
+  <script src="js/audio.js?v=13"></script>
+  <script src="js/world-infra.js?v=13"></script>
+  <script src="js/world-buildings.js?v=13"></script>
+  <script src="js/secret-base.js?v=13"></script>
+  <script src="js/school-interior.js?v=13"></script>
+  <script src="js/minigames.js?v=13"></script>
+  <script src="js/shop.js?v=13"></script>
+  <script src="js/quests.js?v=13"></script>
+  <script src="js/pet.js?v=13"></script>
+  <script src="js/player.js?v=13"></script>
+  <script src="js/main.js?v=13"></script>
 </body>
 </html>

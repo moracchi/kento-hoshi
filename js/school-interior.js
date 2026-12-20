@@ -703,15 +703,54 @@
     group.visible = false;
     scene.add(group);
 
-    // 校内専用ライト（明るくやさしい日差し＆蛍光灯感）
+    // 校内専用ライト（☀️ひる / 🌇ゆう / 🌙よる の時間帯に応じて動的に変化！）
     const hemi = new THREE.HemisphereLight(0xffffff, 0xcab89b, 0.88);
     const sun = new THREE.DirectionalLight(0xfff4e0, 0.52);
     sun.position.set(8, 12, 5);
     const fill = new THREE.DirectionalLight(0xdbeafe, 0.25);
     fill.position.set(-8, 6, -40);
-    group.add(hemi, sun, fill);
+    // 夜間専用あったか室内ライト（プレイヤー周辺＆先生が残っている部屋）
+    const playerNightLight = new THREE.PointLight(0xffe6b3, 0, 12.5, 1.5);
+    playerNightLight.position.set(0, 2.2, -2);
+    const ni1NightLight = new THREE.PointLight(0xffe2a3, 0, 15, 1.4);
+    ni1NightLight.position.set(-6.0, 2.55, -3.5);
+    const kochoNightLight = new THREE.PointLight(0xffd888, 0, 14, 1.4);
+    kochoNightLight.position.set(-6.2, 2.55, -120);
+    const jimuNightLight = new THREE.PointLight(0xdbeafe, 0, 14, 1.4);
+    jimuNightLight.position.set(-6.2, 2.55, -135);
+    const staffNightLight = new THREE.PointLight(0xffe099, 0, 18, 1.3);
+    staffNightLight.position.set(-1.5, 2.55, ZEND - 3.5);
+    group.add(hemi, sun, fill, playerNightLight, ni1NightLight, kochoNightLight, jimuNightLight, staffNightLight);
 
     const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const lgMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
+    let currentTimeMode = 'day';
+    const SCHOOL_TIME_PRESETS = {
+      day: {
+        bg: 0xf1e7d0, fog: 0xf1e7d0, fogDensity: 0.008,
+        hemiSky: 0xffffff, hemiGround: 0xcab89b, hemiInt: 0.88,
+        sunCol: 0xfff4e0, sunInt: 0.52,
+        fillCol: 0xdbeafe, fillInt: 0.25,
+        lgCol: 0xffffff,
+        playerLamp: 0, roomLamp: 0
+      },
+      evening: {
+        bg: 0xd98a5f, fog: 0xd98a5f, fogDensity: 0.0095,
+        hemiSky: 0xffcfa3, hemiGround: 0x7c4a42, hemiInt: 0.78,
+        sunCol: 0xff8c42, sunInt: 0.64,
+        fillCol: 0xffb38a, fillInt: 0.24,
+        lgCol: 0xfff1cc,
+        playerLamp: 0.22, roomLamp: 0.35
+      },
+      night: {
+        bg: 0x131c36, fog: 0x131c36, fogDensity: 0.0115,
+        hemiSky: 0x748ffc, hemiGround: 0x1a233d, hemiInt: 0.54,
+        sunCol: 0x99c2ff, sunInt: 0.26,
+        fillCol: 0x3b5bdb, fillInt: 0.2,
+        lgCol: 0xb8c7f0,
+        playerLamp: 1.05, roomLamp: 1.15
+      }
+    };
 
     // 共有テクスチャ＆マテリアル
     const woodTex = texCanvas(256, 256, (g, w, h) => {
@@ -739,32 +778,116 @@
     });
     grayTex.wrapS = grayTex.wrapT = THREE.RepeatWrapping;
 
-    const skyTex = texCanvas(512, 256, (g, w, h) => {
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 512;
+    skyCanvas.height = 256;
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.encoding = THREE.sRGBEncoding;
+    skyTex.wrapS = THREE.RepeatWrapping;
+    const skyClones = [skyTex];
+
+    function drawWindowSkyCanvas(modeKey) {
+      const g = skyCanvas.getContext('2d');
+      const w = 512, h = 256;
       const gr = g.createLinearGradient(0, 0, 0, h);
-      gr.addColorStop(0, '#74c0fc'); gr.addColorStop(0.68, '#d4eeff'); gr.addColorStop(1, '#e8f6ff');
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#ffffff';
-      [[50, 46], [290, 78], [420, 34]].forEach(([x, y]) => {
-        for (let i = 0; i < 5; i++) g.fillRect(x + i * 14, y + (i % 2) * 6, 30, 18);
-      });
+      if (modeKey === 'evening') {
+        gr.addColorStop(0, '#4c2a70');
+        gr.addColorStop(0.45, '#e8590c');
+        gr.addColorStop(0.82, '#ffa94d');
+        gr.addColorStop(1, '#ffe066');
+      } else if (modeKey === 'night') {
+        gr.addColorStop(0, '#070b1e');
+        gr.addColorStop(0.6, '#142147');
+        gr.addColorStop(1, '#213566');
+      } else {
+        gr.addColorStop(0, '#74c0fc');
+        gr.addColorStop(0.68, '#d4eeff');
+        gr.addColorStop(1, '#e8f6ff');
+      }
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+
+      if (modeKey === 'night') {
+        // きらきら星空＆やさしい満月
+        for (let i = 0; i < 52; i++) {
+          const sx = (i * 97 + 23) % w;
+          const sy = (i * 53 + 11) % (h - 95);
+          const sr = (i % 4 === 0) ? 2.4 : 1.4;
+          g.fillStyle = i % 5 === 0 ? '#fff3bf' : '#ffffff';
+          g.fillRect(sx, sy, sr, sr);
+        }
+        const mGr = g.createRadialGradient(375, 62, 10, 375, 62, 46);
+        mGr.addColorStop(0, 'rgba(255, 243, 191, 0.95)');
+        mGr.addColorStop(0.45, 'rgba(255, 232, 153, 0.35)');
+        mGr.addColorStop(1, 'rgba(255, 232, 153, 0)');
+        g.fillStyle = mGr;
+        g.beginPath(); g.arc(375, 62, 46, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff9db';
+        g.beginPath(); g.arc(375, 62, 20, 0, Math.PI * 2); g.fill();
+      } else if (modeKey === 'evening') {
+        // 沈みゆく夕日＆茜色の雲
+        const sGr = g.createRadialGradient(210, 155, 10, 210, 155, 64);
+        sGr.addColorStop(0, 'rgba(255, 249, 219, 0.98)');
+        sGr.addColorStop(0.45, 'rgba(255, 169, 77, 0.55)');
+        sGr.addColorStop(1, 'rgba(255, 146, 43, 0)');
+        g.fillStyle = sGr;
+        g.beginPath(); g.arc(210, 155, 64, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff3bf';
+        g.beginPath(); g.arc(210, 155, 22, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255, 205, 162, 0.72)';
+        [[46, 54], [295, 72], [410, 40]].forEach(([x, y]) => {
+          for (let i = 0; i < 5; i++) g.fillRect(x + i * 14, y + (i % 2) * 5, 32, 16);
+        });
+      } else {
+        // 昼の白い雲
+        g.fillStyle = '#ffffff';
+        [[50, 46], [290, 78], [420, 34]].forEach(([x, y]) => {
+          for (let i = 0; i < 5; i++) g.fillRect(x + i * 14, y + (i % 2) * 6, 30, 18);
+        });
+      }
+
+      // 外の校庭の木＆桜（時間帯に合わせてシルエット変化）
       for (let x = 0; x < w; x += 40) {
         const th = 58 + ((x * 37) % 34);
         const isSakura = (x % 120 === 0);
-        g.fillStyle = isSakura ? '#ffccd5' : '#5aa469';
-        g.fillRect(x + 3, h - th, 34, th - 30);
-        g.fillStyle = isSakura ? '#ff8fab' : '#4a8c58';
-        g.fillRect(x + 10, h - th + 12, 20, th - 44);
-        g.fillStyle = '#8a5a2c';
-        g.fillRect(x + 17, h - 34, 6, 14);
+        if (modeKey === 'night') {
+          g.fillStyle = isSakura ? '#4c3b6b' : '#1b3344';
+          g.fillRect(x + 3, h - th, 34, th - 30);
+          g.fillStyle = isSakura ? '#382a52' : '#132433';
+          g.fillRect(x + 10, h - th + 12, 20, th - 44);
+          g.fillStyle = '#241c1a';
+          g.fillRect(x + 17, h - 34, 6, 14);
+        } else if (modeKey === 'evening') {
+          g.fillStyle = isSakura ? '#e5989b' : '#4a5d3f';
+          g.fillRect(x + 3, h - th, 34, th - 30);
+          g.fillStyle = isSakura ? '#b56576' : '#35452e';
+          g.fillRect(x + 10, h - th + 12, 20, th - 44);
+          g.fillStyle = '#5c3824';
+          g.fillRect(x + 17, h - 34, 6, 14);
+        } else {
+          g.fillStyle = isSakura ? '#ffccd5' : '#5aa469';
+          g.fillRect(x + 3, h - th, 34, th - 30);
+          g.fillStyle = isSakura ? '#ff8fab' : '#4a8c58';
+          g.fillRect(x + 10, h - th + 12, 20, th - 44);
+          g.fillStyle = '#8a5a2c';
+          g.fillRect(x + 17, h - 34, 6, 14);
+        }
       }
-      g.fillStyle = '#c9b48a'; g.fillRect(0, h - 22, w, 22);
-    });
-    skyTex.wrapS = THREE.RepeatWrapping;
+      g.fillStyle = modeKey === 'night' ? '#1e293b' : (modeKey === 'evening' ? '#9c6644' : '#c9b48a');
+      g.fillRect(0, h - 22, w, 22);
+      for (let i = 0; i < skyClones.length; i++) {
+        skyClones[i].needsUpdate = true;
+      }
+    }
+    drawWindowSkyCanvas('day');
+
     function windowSky(len) {
       const t = skyTex.clone();
+      t.encoding = THREE.sRGBEncoding;
       t.needsUpdate = true;
       t.wrapS = THREE.RepeatWrapping;
       t.repeat.set(Math.max(1, len / 8), 1);
+      skyClones.push(t);
       return t;
     }
 
@@ -1652,7 +1775,7 @@
       }
 
       group.add(new THREE.Mesh(S.geo(), MAT));
-      group.add(new THREE.Mesh(LG.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+      group.add(new THREE.Mesh(LG.geo(), lgMat));
     }
 
     buildSchoolGeometry();
@@ -2287,22 +2410,29 @@
       }
       if (HOST) { HOST.dur = 5.5; HOST.play('cheer'); }
       STAFF_PEOPLE().forEach((p) => { p.dur = 5; p.play('cheer'); });
-      // ともだちが駆けつけてお祝い！
-      const spots = [[-1.4, -157.9], [-1.5, -156.5], [-1, -155.2], [1.6, -157.9], [1.65, -155.7], [0.2, -154.6]];
-      const kids = shuffle(KIDS);
-      after(0.35, () => {
-        spots.forEach((s, k) => {
-          if (!R) return;
-          const p = placePerson(spawnPerson(kids[k]), ENDX, ZEND - 0.8, 0);
-          R.extra.push(p);
-          after(k * 0.14, () => tween(0.45, (kk) => { p.g.position.set(ENDX, 0, lerp(ZEND - 0.8, ZEND + 0.7, kk)); }, () =>
-            tween(0.55, (kk) => { p.g.position.set(lerp(ENDX, s[0], kk), 0, lerp(ZEND + 0.7, s[1], kk)); }, () => {
-              p.dur = 5.5; p.play('cheer');
-              if (k < 4) bubble(p, ['けんちゃん すごーい！', 'さんすう はかせだ！', 'おめでとう！', 'やったー！'][k], 2.4);
-            })
-          ));
+      // 昼・夕方はともだちが駆けつけてお祝い！夜は先生たちがお祝い！
+      if (currentTimeMode === 'night') {
+        if (HOST) bubble(HOST, '🌙 よるの がっこうで ぜんもんせいかい！ すごーい！', 3.4);
+        STAFF_PEOPLE().forEach((p, idx) => {
+          if (idx < 3) after(0.4 + idx * 0.35, () => bubble(p, ['よるのおべんきょう おみごと！', 'さんすう はかせだ！', 'おめでとう！'][idx], 2.6));
         });
-      });
+      } else {
+        const spots = [[-1.4, -157.9], [-1.5, -156.5], [-1, -155.2], [1.6, -157.9], [1.65, -155.7], [0.2, -154.6]];
+        const kids = shuffle(KIDS);
+        after(0.35, () => {
+          spots.forEach((s, k) => {
+            if (!R) return;
+            const p = placePerson(spawnPerson(kids[k]), ENDX, ZEND - 0.8, 0);
+            R.extra.push(p);
+            after(k * 0.14, () => tween(0.45, (kk) => { p.g.position.set(ENDX, 0, lerp(ZEND - 0.8, ZEND + 0.7, kk)); }, () =>
+              tween(0.55, (kk) => { p.g.position.set(lerp(ENDX, s[0], kk), 0, lerp(ZEND + 0.7, s[1], kk)); }, () => {
+                p.dur = 5.5; p.play('cheer');
+                if (k < 4) bubble(p, ['けんちゃん すごーい！', 'さんすう はかせだ！', 'おめでとう！', 'やったー！'][k], 2.4);
+              })
+            ));
+          });
+        });
+      }
       after(0.9, () => SFX.cheer());
 
       if (cb.onAdventureFinish) {
@@ -2457,6 +2587,54 @@
       });
     })();
 
+    // 児童（ともだち）NPCの管理リスト（🌙よる は下校して先生だけ残る！）
+    const NIGHT_HIDDEN_KIDS = [];
+    let ni1TeacherRef = null;
+    let k7NightBlock = null;
+    let k7NightBlockState = { d: 7, a: true, t: 0 };
+
+    function syncNightPopulation() {
+      const isNight = currentTimeMode === 'night';
+      for (let i = 0; i < NIGHT_HIDDEN_KIDS.length; i++) {
+        const entry = NIGHT_HIDDEN_KIDS[i];
+        entry.p.g.visible = !isNight;
+        if (entry.card) {
+          entry.card.visible = !isNight && (!entry.o || entry.o.cd <= 0);
+        }
+      }
+      if (k7NightBlock) {
+        k7NightBlock.visible = isNight && k7NightBlockState.a;
+      }
+    }
+
+    function setTimeMode(modeKey) {
+      const key = SCHOOL_TIME_PRESETS[modeKey] ? modeKey : 'day';
+      const prev = currentTimeMode;
+      currentTimeMode = key;
+      const pr = SCHOOL_TIME_PRESETS[key];
+      drawWindowSkyCanvas(key);
+      hemi.color.setHex(pr.hemiSky);
+      hemi.groundColor.setHex(pr.hemiGround);
+      hemi.intensity = pr.hemiInt;
+      sun.color.setHex(pr.sunCol);
+      sun.intensity = pr.sunInt;
+      fill.color.setHex(pr.fillCol);
+      fill.intensity = pr.fillInt;
+      lgMat.color.setHex(pr.lgCol);
+      playerNightLight.intensity = pr.playerLamp;
+      ni1NightLight.intensity = pr.roomLamp;
+      kochoNightLight.intensity = pr.roomLamp;
+      jimuNightLight.intensity = pr.roomLamp * 0.9;
+      staffNightLight.intensity = pr.roomLamp * 1.15;
+      syncNightPopulation();
+      if (group.visible && prev !== key && key === 'night') {
+        showSchoolToast('🌙 よるの がっこう！ ともだちは かえって せんせいたちだけ のこっているよ！', 4.2);
+      } else if (group.visible && prev !== key && key === 'evening') {
+        showSchoolToast('🌇 ゆうがたの がっこう！ ゆうやけが まどから さしこんでいるよ！', 3.4);
+      }
+      return pr;
+    }
+
     // 2. 2ねん1くみ（黒板：既存スピードさんすう / 先生：ヒント＆3D大ぼうけん / ともだち6人）
     (function setupNi1() {
       const ds = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
@@ -2468,13 +2646,16 @@
         card.position.set(d.x, 1.45, d.z - 0.42); group.add(card);
         const o = { p, card, d: ds[k], cd: 0, ph: k };
         kids.push(o);
+        NIGHT_HIDDEN_KIDS.push({ p, card, o });
         GIMS.push({
           id: 'ni1-kid-' + k, type: 'school-action', area: 'ni1', x: d.x, z: d.z - 0.42, r: 1.85,
-          buttonText: '👋 ともだちに あいさつ！', theme: 'school', ok: () => o.cd <= 0,
+          buttonText: '👋 ともだちに あいさつ！', theme: 'school', ok: () => currentTimeMode !== 'night' && o.cd <= 0,
           act() {
             const dd = o.d;
             o.cd = 3.2; card.visible = false; p.play('sitwave'); SFX.greet();
-            const l = R ? pick(['はい、', 'どうぞ！ ', 'あげる！ ']) : pick(['けんちゃん、あそぼう！ ', 'はい「', 'みてみて！ ']);
+            const l = currentTimeMode === 'evening'
+              ? pick(['もうすぐ げこうだね！ ', 'ゆうがただ〜！ '])
+              : (R ? pick(['はい、', 'どうぞ！ ', 'あげる！ ']) : pick(['けんちゃん、あそぼう！ ', 'はい「', 'みてみて！ ']));
             bubble(p, l + (l.endsWith('「') ? dd + '」！' : '「' + dd + '」！'), 1.8);
             speak((R ? 'どうぞ、' : 'けんちゃん、') + dd, { pitch: 1.4 });
             giveDigit(dd, card.position.clone(), '2-1のともだち');
@@ -2488,8 +2669,9 @@
         buttonText: '🧮 スピードさんすうチャレンジ（黒板）', theme: 'school', ok: () => !R, act() {}
       });
 
-      // 2ねん1くみ先生：フリー時は3D大ぼうけん案内／冒険中は解き方ヒント！
+      // 2ねん1くみ先生：昼・夕・夜でずっと教室にいる！夜は専用セリフ＋数字プレゼントも！
       const tc = placePerson(spawnPerson('tE'), -8.3, 0.25, Math.atan2(-5.75 + 8.3, -4.5 - 0.25));
+      ni1TeacherRef = tc;
       GIMS.push({
         id: 'ni1-teacher', type: 'school-action', area: 'ni1', x: -8.3, z: 0.25, r: 2.5,
         getButtonText: () => R ? '❓ 2-1のせんせいに とき方をきく' : '👩‍🏫 2-1のせんせい（3Dさんすう大ぼうけん！）',
@@ -2499,7 +2681,13 @@
           if (R && R.q) {
             openDialog(teachLines(R.q));
           } else {
-            bubble(tc, '3Dさんすう大ぼうけん、やってみよう！', 2.4);
+            const msg = currentTimeMode === 'night'
+              ? 'みんな もう おうちに かえったよ！\nせんせいたちだけ のこって じゅんび中♪'
+              : (currentTimeMode === 'evening'
+                ? 'ゆうやけが きれいだね！\n3Dさんすう大ぼうけん、やってみる？'
+                : '3Dさんすう大ぼうけん、やってみよう！');
+            bubble(tc, msg, 2.8);
+            if (currentTimeMode === 'night') awardFreeCoin('ni1-night-t', 2, 'よるの2-1せんせい');
             openCourseModal();
           }
         }
@@ -2508,10 +2696,12 @@
       WORLD.push({
         reset() {
           kids.forEach((o, i) => {
-            o.d = ds[i]; o.card.material = CARD_MAT[o.d]; o.card.visible = true; o.cd = 0; o.p.play('sit');
+            o.d = ds[i]; o.card.material = CARD_MAT[o.d]; o.card.visible = currentTimeMode !== 'night'; o.cd = 0; o.p.play('sit');
           });
+          syncNightPopulation();
         },
         update(dt, T) {
+          if (currentTimeMode === 'night') return;
           for (let i = 0; i < kids.length; i++) {
             const o = kids[i];
             if (o.cd > 0) {
@@ -2699,21 +2889,54 @@
       });
     })();
 
-    // 5. 7くみ（かみひこうきキャッチ）
+    // 5. 7くみ（かみひこうきキャッチ：🌙よるは児童が帰って光る自習ブロックが出現！）
     (function setupK7() {
-      const kids = [-3.7, -5.75, -7.8].map((x, i) => placePerson(spawnPerson(['kidC', 'kidF', 'kidB'][i]), x, -50.4, Math.PI));
+      const kids = [-3.7, -5.75, -7.8].map((x, i) => {
+        const p = placePerson(spawnPerson(['kidC', 'kidF', 'kidB'][i]), x, -50.4, Math.PI);
+        NIGHT_HIDDEN_KIDS.push({ p });
+        return p;
+      });
+      // 夜限定の7くみ光る自習ブロック（児童不在でも数字を集められる！）
+      k7NightBlock = new THREE.Sprite(BLOCK_MAT[k7NightBlockState.d]);
+      k7NightBlock.scale.set(0.55, 0.55, 1);
+      k7NightBlock.position.set(-5.75, 1.35, -58);
+      k7NightBlock.visible = false;
+      group.add(k7NightBlock);
+
       const PL = [], r = RBI.k7;
       let t = 1;
       kids.forEach((k, idx) => GIMS.push({
         id: 'k7-kid-' + idx, type: 'school-action', area: 'k7', x: k.g.position.x, z: k.g.position.z, r: 1.7,
-        buttonText: '👋 7くみの ともだちに あいさつ', theme: 'school', ok: () => true,
+        buttonText: '👋 7くみの ともだちに あいさつ', theme: 'school', ok: () => currentTimeMode !== 'night',
         act() { k.play('wave'); SFX.greet(); const l = pick(['かみひこうき、とれるかな？', 'たかいのは ジャンプだよ！', 'いくよ〜！']); bubble(k, l, 1.8); speak(l, { pitch: 1.4 }); }
       }));
       const killP = (p) => { group.remove(p.g); const idx = PL.indexOf(p); if (idx >= 0) PL.splice(idx, 1); };
       WORLD.push({
-        reset() { PL.slice().forEach(killP); t = 1; },
+        reset() { PL.slice().forEach(killP); t = 1; k7NightBlockState.a = true; k7NightBlockState.t = 0; syncNightPopulation(); },
         update(dt, T, px, py, pz) {
           const inR = areaOf(px, pz) === 'k7';
+          if (currentTimeMode === 'night') {
+            if (PL.length) PL.slice().forEach(killP);
+            if (!k7NightBlockState.a) {
+              k7NightBlockState.t -= dt;
+              if (k7NightBlockState.t <= 0) {
+                k7NightBlockState.d = randi(0, 9);
+                k7NightBlock.material = BLOCK_MAT[k7NightBlockState.d];
+                k7NightBlockState.a = true;
+                k7NightBlock.visible = true;
+              }
+            } else if (k7NightBlock) {
+              k7NightBlock.visible = true;
+              k7NightBlock.position.y = 1.35 + Math.sin(T * 2.6) * 0.1;
+              if (inR && touchable(px, py, pz, -5.75, k7NightBlock.position.y, -58, 0.7)) {
+                if (R && R.inv.length >= INV_MAX) { warnFull(); return; }
+                k7NightBlockState.a = false; k7NightBlockState.t = 5; k7NightBlock.visible = false;
+                SFX.pop(); confetti(k7NightBlock.position, 18);
+                giveDigit(k7NightBlockState.d, k7NightBlock.position.clone(), 'よるの7くみ');
+              }
+            }
+            return;
+          }
           if (inR && pz < -51.5) {
             t -= dt;
             if (t <= 0 && PL.length < 5) {
@@ -2871,8 +3094,12 @@
         act() {
           p.play('sitwave'); SFX.greet();
           if (!R || !R.q) {
-            const l = 'ほっほっほ！ けんちゃん、よくきたね！\n3Dさんすう大ぼうけんにも ちょうせんしてね！';
-            bubble(p, l, 3.0); speak(l, { pitch: 0.85 });
+            const l = currentTimeMode === 'night'
+              ? 'ほっほっほ！ よるの がっこうは せんせいたちだけじゃよ。\nゆっくり たんけんして いきなさい！'
+              : (currentTimeMode === 'evening'
+                ? 'ほっほっほ！ ゆうやけが きれいじゃのう！\n3Dさんすう大ぼうけんにも ちょうせんしてね！'
+                : 'ほっほっほ！ けんちゃん、よくきたね！\n3Dさんすう大ぼうけんにも ちょうせんしてね！');
+            bubble(p, l, 3.2); speak(l, { pitch: 0.85 });
             awardFreeCoin('kocho', 2, 'こうちょうせんせい');
             return;
           }
@@ -2918,7 +3145,12 @@
           tween(0.55, (k) => { pm.position.x = x + 0.45 + k * 0.35; sp.position.x = pm.position.x; }, () => {
             tween(0.45, (k) => { sp.position.y = 0.75 + k * 0.6; }, () => { untemp(sp); untemp(pm); giveDigit(d, new THREE.Vector3(x + 0.9, 1.35, z), 'コピーき'); });
           });
-          if (Math.random() < 0.6) bubble(js, pick(['コピーき、つかって いいよ〜', 'じょうずに とめたね！']), 1.8);
+          if (Math.random() < 0.7) {
+            const jMsg = currentTimeMode === 'night'
+              ? 'よるの コピーき、しずかで よく ひびくね〜'
+              : pick(['コピーき、つかって いいよ〜', 'じょうずに とめたね！']);
+            bubble(js, jMsg, 2.0);
+          }
         }
       });
       WORLD.push({
@@ -3009,7 +3241,11 @@
           buttonText: '👋 せんせいに あいさつ！', theme: 'school', ok: () => o.cd <= 0,
           act() {
             o.cd = 4.5; const d = randi(0, 9); p.play('sitwave'); SFX.greet();
-            const l = 'せんせいの すきな すうじ\n「' + d + '」を あげるよ！';
+            const l = currentTimeMode === 'night'
+              ? 'おや、よるの がっこうに きたんだね！\nせんせいの すきな すうじ「' + d + '」を あげるよ！'
+              : (currentTimeMode === 'evening'
+                ? 'ゆうがたの がっこうも すてきだね！\n「' + d + '」を あげるよ！'
+                : 'せんせいの すきな すうじ\n「' + d + '」を あげるよ！');
             bubble(p, l, 2.2); speak('せんせいの すきな すうじ、' + d + 'を あげるよ！', { pitch: 1 });
             after(0.65, () => giveDigit(d, new THREE.Vector3(st.x, 1.3, st.cz), 'しょくいんしつ'));
           }
@@ -3194,14 +3430,24 @@
       if ($('schQSlots')) $('schQSlots').textContent = 'ほうそうを きいてね';
       if ($('schQDots')) $('schQDots').innerHTML = '☆'.repeat(R.qs.length);
       SFX.chime();
-      showBig('🏫 3Dさんすう学校\n大ぼうけん！', 'gold', 2.2);
-      PEOPLE.filter((p) => KIDS.includes(p.type) && areaOf(p.g.position.x, p.g.position.z) === 'ni1').forEach((p, idx) => {
-        after(0.6 + idx * 0.22, () => {
-          if (!R) return;
-          p.play('sitwave');
-          if (idx < 3) bubble(p, ['けんちゃん、がんばれ〜！', 'すうじを あつめよう！', 'どきどき するね！'][idx], 2.0);
+      showBig(currentTimeMode === 'night' ? '🌙 よるの さんすう学校\n大ぼうけん！' : '🏫 3Dさんすう学校\n大ぼうけん！', 'gold', 2.2);
+      if (currentTimeMode === 'night') {
+        if (ni1TeacherRef) {
+          after(0.6, () => {
+            if (!R) return;
+            ni1TeacherRef.play('wave');
+            bubble(ni1TeacherRef, '🌙 よるの さんすう大ぼうけん！\nせんせいが おうえんしてるよ！', 2.4);
+          });
+        }
+      } else {
+        PEOPLE.filter((p) => KIDS.includes(p.type) && areaOf(p.g.position.x, p.g.position.z) === 'ni1').forEach((p, idx) => {
+          after(0.6 + idx * 0.22, () => {
+            if (!R) return;
+            p.play('sitwave');
+            if (idx < 3) bubble(p, ['けんちゃん、がんばれ〜！', 'すうじを あつめよう！', 'どきどき するね！'][idx], 2.0);
+          });
         });
-      });
+      }
       after(2.8, () => { if (R && R.qi < 0) announceQuestion(0); });
     }
 
@@ -3227,8 +3473,127 @@
       if ($('schBtnVoiceHud')) $('schBtnVoiceHud').textContent = voiceEnabled ? '🗣️' : '🔇';
     }
 
-    // コース選択・トップバー・賞状モーダルのイベント登録
+    /* ---------- 11エリア発見スタンプラリー ＆ 🗺️ 校内フロアマップ ---------- */
+    const STAMP_KEY = 'kento-hoshi-school-stamps-v1';
+    const STAMP_AREAS = ['ni1', 'smile', 'play', 'k7', 'junbi', 'suzu', 'souko', 'kocho', 'jimu', 'side', 'staff'];
+    const MAP_ROOMS = [
+      { id: 'exit',  icon: '🚪', name: 'げんかん（そとへ）',   tip: 'けんと星へ もどる出口',           wx: 0,     wz: -1.4,   fx: 0,  fz: 1 },
+      { id: 'ni1',   icon: '🏫', name: '2ねん1くみ',           tip: '黒板スピードさんすう・2-1の先生', wx: -3.2,  wz: -5.0,   fx: -1, fz: 0 },
+      { id: 'smile', icon: '😊', name: 'スマイルルーム',       tip: 'ふうせん・トランポリン＆虹風船',  wx: -3.2,  wz: -16.5,  fx: -1, fz: 0 },
+      { id: 'play',  icon: '🏀', name: 'プレイルーム',         tip: 'ルーレット・ボウリング・ボール',  wx: -3.2,  wz: -28.5,  fx: -1, fz: 0 },
+      { id: 'k7',    icon: '✈️', name: '7くみ',                tip: 'かみひこうき（夜は光る自習ブロック）', wx: -3.2, wz: -54.5, fx: -1, fz: 0 },
+      { id: 'junbi', icon: '📦', name: '7くみ じゅんびしつ',   tip: 'たからばこ5個！',                 wx: -3.2,  wz: -81.0,  fx: -1, fz: 0 },
+      { id: 'suzu',  icon: '🔔', name: 'すずのま',             tip: '畳の和室！10個のすずでジャンプ',  wx: -3.2,  wz: -94.0,  fx: -1, fz: 0 },
+      { id: 'souko', icon: '🎰', name: 'Aそうこ',              tip: 'ガチャガチャ2台（虹カード chance!）', wx: -3.2, wz: -107.0, fx: -1, fz: 0 },
+      { id: 'kocho', icon: '👑', name: 'こうちょうしつ',       tip: '校長先生（1問に1回 答えヒント！）', wx: -3.2, wz: -120.0, fx: -1, fz: 0 },
+      { id: 'jimu',  icon: '🖨️', name: 'じむしつ',             tip: '狙った数字をだせるコピーき',      wx: -3.2,  wz: -134.0, fx: -1, fz: 0 },
+      { id: 'side',  icon: '🐟', name: 'すいそうの みち',      tip: '泳ぐさかなに えさやり・昇降口',   wx: -4.2,  wz: -147.5, fx: -1, fz: 0 },
+      { id: 'pod',   icon: '🎤', name: 'クイズ かいとうせき',  tip: '3Dさんすう大ぼうけん 回答ステージ', wx: 0.4,  wz: -155.2, fx: 0,  fz: -1 },
+      { id: 'staff', icon: '👩‍🏫', name: 'しょくいんしつ',       tip: '4人の先生（夜もずっといるよ！）', wx: -0.9,  wz: -161.2, fx: 0,  fz: -1 }
+    ];
+    let stampState = { visited: [], completed: false };
+    try {
+      const rawS = localStorage.getItem(STAMP_KEY);
+      if (rawS) {
+        const parsedS = JSON.parse(rawS);
+        if (parsedS && Array.isArray(parsedS.visited)) {
+          stampState.visited = parsedS.visited;
+          stampState.completed = !!parsedS.completed;
+        }
+      }
+    } catch (_) {}
+    function saveStamps() {
+      try { localStorage.setItem(STAMP_KEY, JSON.stringify(stampState)); } catch (_) {}
+    }
+    function checkAreaStamp(ar) {
+      if (!STAMP_AREAS.includes(ar)) return;
+      if (stampState.visited.includes(ar)) return;
+      stampState.visited.push(ar);
+      const count = stampState.visited.length;
+      const allDone = count >= STAMP_AREAS.length;
+      if (allDone && !stampState.completed) {
+        stampState.completed = true;
+        saveStamps();
+        SFX.fanfare();
+        if (cb.onEarnCoins) cb.onEarnCoins(22);
+        if (activePlayerRef) confetti(new THREE.Vector3(activePlayerRef.basePos.x, 1.8, activePlayerRef.basePos.z), 90);
+        showBig('🏆 全11エリア せいは！\n🪙+22 ほしコイン！', 'kr', 2.8);
+      } else {
+        saveStamps();
+        SFX.good();
+        if (cb.onEarnCoins) cb.onEarnCoins(2);
+        const nm = AREA_META[ar] ? AREA_META[ar].icon + ' ' + AREA_META[ar].name : ar;
+        showSchoolToast('🎯 はじめて はいった！「' + nm + '」（' + count + '/11） 🪙+2まい！', 3.4);
+      }
+    }
+
+    const schoolMapModal = $('schoolMapModal');
+    function openFloorMap() {
+      if (!schoolMapModal) return;
+      const listEl = $('schMapList');
+      const sumEl = $('schMapSummary');
+      const timeEl = $('schMapTimeBadge');
+      const px = activePlayerRef ? activePlayerRef.basePos.x : 0;
+      const pz = activePlayerRef ? activePlayerRef.basePos.z : -2;
+      const canWarp = !R;
+      const visitedCount = stampState.visited.length;
+      if (sumEl) {
+        sumEl.textContent = '🎯 校内スタンプラリー：' + visitedCount + ' / ' + STAMP_AREAS.length + ' エリア' +
+          (visitedCount >= STAMP_AREAS.length ? ' 👑コンプリート！' : '（新エリア発見で 🪙+2 / 全制覇で 🪙+20！）');
+      }
+      if (timeEl) {
+        timeEl.textContent = currentTimeMode === 'night'
+          ? '🌙 いまは よる（児童は下校・せんせいたちだけ在校中！）'
+          : (currentTimeMode === 'evening' ? '🌇 いまは ゆうがた（まどから夕焼け！）' : '☀️ いまは ひる（みんな元気！）');
+      }
+      if (listEl) {
+        listEl.innerHTML = '';
+        MAP_ROOMS.forEach((rm) => {
+          const isStampTarget = STAMP_AREAS.includes(rm.id);
+          const stamped = stampState.visited.includes(rm.id);
+          const dist = Math.round(Math.hypot(rm.wx - px, rm.wz - pz));
+          const btn = document.createElement('button');
+          btn.className = 'sch-map-row' + (stamped ? ' stamped' : '');
+          btn.innerHTML =
+            '<span class="smr-ic">' + rm.icon + '</span>' +
+            '<span class="smr-info">' +
+              '<strong>' + rm.name + (isStampTarget ? (stamped ? ' ✅' : ' ⬜') : '') + '</strong>' +
+              '<small>' + rm.tip + '</small>' +
+            '</span>' +
+            '<span class="smr-act">' + dist + 'm<br><b>' + (canWarp ? '⚡移動' : '🧭案内') + '</b></span>';
+          btn.addEventListener('click', () => {
+            SFX.tick();
+            schoolMapModal.classList.add('hidden');
+            const navIdx = NAV_SPOTS.findIndex((n) => n.id === rm.id);
+            if (navIdx >= 0) navRoomIdx = navIdx;
+            if (canWarp && activePlayerRef) {
+              activePlayerRef.basePos.set(rm.wx, FLOOR_Y, rm.wz);
+              activePlayerRef.facing.set(rm.fx, 0, rm.fz).normalize();
+              activePlayerRef.camForward.copy(activePlayerRef.facing);
+              activePlayerRef.altitude = 0;
+              activePlayerRef.velY = 0;
+              activePlayerRef.grounded = true;
+              if (cb.onResetCamera) cb.onResetCamera();
+              SFX.pick();
+              showSchoolToast('⚡ 「' + rm.icon + ' ' + rm.name + '」へ いどうしたよ！', 2.4);
+            } else {
+              showSchoolToast('🧭 ガイドを「' + rm.icon + ' ' + rm.name + '」に セットしたよ！', 2.4);
+            }
+          });
+          listEl.appendChild(btn);
+        });
+      }
+      schoolMapModal.classList.remove('hidden');
+    }
+
+    // コース選択・フロアマップ・トップバー・賞状モーダルのイベント登録
     if ($('schBtnOpenCourse')) $('schBtnOpenCourse').addEventListener('click', () => { SFX.tick(); openCourseModal(); });
+    if ($('schBtnFloorMap')) $('schBtnFloorMap').addEventListener('click', () => { SFX.tick(); openFloorMap(); });
+    if ($('schBtnFloorMapAdv')) $('schBtnFloorMapAdv').addEventListener('click', () => { SFX.tick(); openFloorMap(); });
+    if ($('schBtnCloseMap')) $('schBtnCloseMap').addEventListener('click', () => { SFX.tick(); schoolMapModal.classList.add('hidden'); });
+    if (schoolMapModal) {
+      schoolMapModal.addEventListener('click', (e) => { if (e.target === schoolMapModal) schoolMapModal.classList.add('hidden'); });
+    }
     if ($('schBtnQuickExit')) $('schBtnQuickExit').addEventListener('click', () => { SFX.tick(); if (cb.onExitSchool) cb.onExitSchool(); });
     if ($('schBtnStopAdv')) $('schBtnStopAdv').addEventListener('click', () => { SFX.tick(); stopAdventure(); showSchoolToast('🏫 じゆう たんけん モードに もどったよ！', 2.4); });
     if ($('schBtnVoice')) $('schBtnVoice').addEventListener('click', () => { voiceEnabled = !voiceEnabled; syncVoiceLabel(); if (voiceEnabled) speak('こえ、オン！', { pitch: 1.2 }); else hush(); });
@@ -3256,6 +3621,7 @@
       group.visible = !!active;
       if (active) {
         WORLD.forEach((w) => w.reset());
+        syncNightPopulation();
         drawBlackboard(null);
         drawMonitor(null, 0, 0);
         if (schoolLayer) schoolLayer.classList.remove('hidden');
@@ -3263,6 +3629,7 @@
         syncVoiceLabel();
       } else {
         stopAdventure();
+        if (schoolMapModal) schoolMapModal.classList.add('hidden');
         if (schoolLayer) schoolLayer.classList.add('hidden');
         if (schoolTopBar) schoolTopBar.classList.add('hidden');
         if (schoolToast) schoolToast.classList.add('hidden');
@@ -3272,6 +3639,7 @@
     function isModalOpen() {
       return !!(
         DLG.on ||
+        (schoolMapModal && !schoolMapModal.classList.contains('hidden')) ||
         (schoolCourseModal && !schoolCourseModal.classList.contains('hidden')) ||
         (schoolAnswerModal && !schoolAnswerModal.classList.contains('hidden')) ||
         (schoolFullModal && !schoolFullModal.classList.contains('hidden')) ||
@@ -3337,6 +3705,7 @@
     function handleKeyDown(code, key) {
       if (!group.visible) return false;
       if (code === 'Escape') {
+        if (schoolMapModal && !schoolMapModal.classList.contains('hidden')) { schoolMapModal.classList.add('hidden'); return true; }
         if (schoolCourseModal && !schoolCourseModal.classList.contains('hidden')) { schoolCourseModal.classList.add('hidden'); return true; }
         if (schoolAnswerModal && !schoolAnswerModal.classList.contains('hidden')) { closeAnswerModal(); return true; }
         if (DLG.on) { closeDialog(); return true; }
@@ -3377,6 +3746,8 @@
       const pz = playerObj ? playerObj.basePos.z : -2;
 
       exitMatRing.rotation.z = elapsed * 1.4;
+      playerNightLight.position.set(px, 2.25, pz);
+      checkAreaStamp(areaOf(px, pz));
       if (warnFullCd > 0) warnFullCd -= dt;
 
       if (toastTimer > 0) {
@@ -3512,6 +3883,10 @@
       handleKeyDown,
       triggerPartyConfetti,
       giveShopRainbowCard,
+      setTimeMode,
+      getTimeMode: () => currentTimeMode,
+      getTimePreset: () => SCHOOL_TIME_PRESETS[currentTimeMode] || SCHOOL_TIME_PRESETS.day,
+      openFloorMap,
       update
     };
   }
