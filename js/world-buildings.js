@@ -657,15 +657,19 @@
 
     const entryDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 3.2).normalize();
     reg.addInteractable({
-      id: 'mg-house',
-      type: 'minigame',
-      gameId: 'house',
+      id: 'enter-house',
+      type: 'enter-house',
       label: 'けんちゃん家',
-      buttonText: '🏠 おかたづけゲームであそぶ！',
+      buttonText: '🏠 けんちゃん家に はいる！',
       theme: 'house',
       dir: entryDir,
-      radius: 6.4
+      radius: 6.6
     });
+
+    return {
+      exitDir: entryDir,
+      forward: basis.right.clone()
+    };
   }
 
   /**
@@ -1366,7 +1370,7 @@
 
     // 1. 主要ランドマークを厳選したベストロケーションに配置（駅や通りに向かって正面を向ける）
     const schoolInfo = buildSchool(group, 25, 176, 0.08);
-    buildKenchanHouse(group, 16, 344, -0.45);
+    const houseInfo = buildKenchanHouse(group, 16, 344, -0.45);
     buildConbini(group, 'conbini-1', 'コンビニ けんマート', 14, 17, 0.55);
     buildConbini(group, 'conbini-2', 'けんマート みなみ店', -21, 198, Math.PI + 0.35);
     buildFamires(group, 'famires-1', 'ファミレス けんちゃんズ', -16, 344, Math.PI - 0.45);
@@ -1533,6 +1537,7 @@
         south: elevatorSouth
       },
       school: schoolInfo,
+      house: houseInfo,
       stats: { buildings: bldCount, houses: housePlaced, trees: treePlaced, lamps: lampPlaced }
     };
   }

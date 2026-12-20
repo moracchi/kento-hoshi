@@ -536,6 +536,25 @@
       this._syncTransform();
     }
 
+    /** 🏠 けんちゃん家（3Dマイルーム）へ入場する */
+    enterHouseInterior(x, z, dirX, dirZ) {
+      this.ridingTrain = null;
+      this.worldMode = 'house-interior';
+      this.mesh.scale.setScalar(0.78);
+      this.basePos.set(x || 0, 0, z !== undefined ? z : 2.35);
+      this.up.set(0, 1, 0);
+      this.facing.set(dirX || 0, 0, dirZ !== undefined ? dirZ : -1).normalize();
+      this.camForward.copy(this.facing);
+      this.camPitch = 0.14;
+      this.altitude = 0;
+      this.velY = 0;
+      this.grounded = true;
+      this.doubleJumpUsed = false;
+      this.gliding = false;
+      this.mesh.visible = true;
+      this._syncTransform();
+    }
+
     /** 地上の指定位置（エレベーター乗り場前・学校前など）へワープ到着する */
     teleportToPlanet(entryDir, forwardDir) {
       this.ridingTrain = null;
@@ -715,9 +734,10 @@
         }
         return false;
       }
+      const isIndoor = (this.worldMode === 'school-interior' || this.worldMode === 'house-interior');
       if (this.grounded) {
-        const springMult = (this.worldMode !== 'school-interior' && this.shopPerks.superSpring) ? 1.28 : 1.0;
-        this.velY = this.worldMode === 'school-interior' ? 7.4 : (JUMP_VEL * springMult);
+        const springMult = (!isIndoor && this.shopPerks.superSpring) ? 1.28 : 1.0;
+        this.velY = isIndoor ? 7.4 : (JUMP_VEL * springMult);
         this.grounded = false;
         this.doubleJumpUsed = false;
         this.gliding = false;
@@ -727,7 +747,7 @@
         return true;
       }
       // 便利アイテム「🪂 ふわっとパラシュート」による空中2段ジャンプ＆滑空（屋外のみ）
-      if (this.items.parachute && !this.doubleJumpUsed && this.worldMode !== 'school-interior') {
+      if (this.items.parachute && !this.doubleJumpUsed && !isIndoor) {
         this.velY = JUMP_VEL * 0.92;
         this.doubleJumpUsed = true;
         this.gliding = true;
@@ -778,7 +798,7 @@
      * 毎フレームの物理・アニメーション更新
      * input: { moveX, moveZ, dash }
      */
-    update(dt, input, cameraMode, secretBase, schoolInterior) {
+    update(dt, input, cameraMode, secretBase, schoolInterior, houseInterior) {
       if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
 
       // マイカーでの防音ガラス高速道路ドライブモード！
@@ -916,8 +936,10 @@
         return;
       }
 
-      // けんちゃん小学校 3D校内フラット床モードの歩行・ジャンプ処理
-      if (this.worldMode === 'school-interior') {
+      // けんちゃん小学校 3D校内 ＆ 🏠 けんちゃん家（マイルーム）フラット床モードの歩行・ジャンプ処理
+      if (this.worldMode === 'school-interior' || this.worldMode === 'house-interior') {
+        const isHouse = this.worldMode === 'house-interior';
+        const roomCtrl = isHouse ? houseInterior : schoolInterior;
         this.mesh.visible = cameraMode !== 'first';
         this.up.set(0, 1, 0);
         const camRight = new THREE.Vector3().crossVectors(this.camForward, this.up).normalize();
@@ -936,8 +958,8 @@
           const oz = this.basePos.z;
           const nx = ox + moveDir.x * speed * dt;
           const nz = oz + moveDir.z * speed * dt;
-          if (schoolInterior) {
-            const fixed = schoolInterior.resolvePos(ox, oz, nx, nz, this.altitude);
+          if (roomCtrl) {
+            const fixed = roomCtrl.resolvePos(ox, oz, nx, nz, this.altitude);
             this.basePos.x = fixed.x;
             this.basePos.z = fixed.z;
           } else {
@@ -953,12 +975,13 @@
           this.walkPhase = THREE.MathUtils.lerp(this.walkPhase, Math.round(this.walkPhase / Math.PI) * Math.PI, Math.min(1, dt * 8));
         }
 
-        // 校内ジャンプ物理（トランポリン＆すず＆高い風船にぴったりの高さ・天井クランプ付き）
+        // 屋内ジャンプ物理（トランポリン＆すず＆ベッド跳ねにぴったりの高さ・天井クランプ付き）
+        const maxAlt = isHouse ? 2.0 : 1.74;
         if (!this.grounded || this.altitude > 0.01) {
           this.velY -= 20.0 * dt;
           this.altitude += this.velY * dt;
-          if (this.altitude > 1.74) {
-            this.altitude = 1.74;
+          if (this.altitude > maxAlt) {
+            this.altitude = maxAlt;
             if (this.velY > 0) this.velY = 0;
           }
           if (this.altitude <= 0) {
@@ -1144,7 +1167,7 @@
           const p = this._trailPool[i];
           if (p.life <= 0) {
             const wp = this.getWorldPosition();
-            const sc = this.worldMode === 'school-interior' ? 0.65 : 1.0;
+            const sc = (this.worldMode === 'school-interior' || this.worldMode === 'house-interior') ? 0.65 : 1.0;
             p.mesh.position.copy(wp)
               .addScaledVector(this.up, 0.16 * sc)
               .addScaledVector(this.facing, -0.35 * sc);
@@ -1169,7 +1192,7 @@
         p.mesh.rotation.y += dt * 5;
         p.mesh.rotation.x += dt * 4;
         p.mesh.material.opacity = ratio;
-        const sc = (this.worldMode === 'school-interior' ? 0.65 : 1.0) * (0.4 + ratio * 0.75);
+        const sc = ((this.worldMode === 'school-interior' || this.worldMode === 'house-interior') ? 0.65 : 1.0) * (0.4 + ratio * 0.75);
         p.mesh.scale.setScalar(sc);
       }
     }
@@ -1180,7 +1203,7 @@
       const mat = new THREE.Matrix4().makeBasis(xAxis, this.up, this.facing);
       this.mesh.quaternion.setFromRotationMatrix(mat);
 
-      if (this.worldMode === 'secret-base' || this.worldMode === 'school-interior') {
+      if (this.worldMode === 'secret-base' || this.worldMode === 'school-interior' || this.worldMode === 'house-interior') {
         this.mesh.position.set(this.basePos.x, this.basePos.y + this.altitude, this.basePos.z);
         this.dropShadow.visible = !this.ridingTrain;
         this.dropShadow.position.set(this.basePos.x, this.basePos.y + 0.03, this.basePos.z);
@@ -1247,7 +1270,7 @@
 
     /** 現在のワールド3D座標（足元） */
     getWorldPosition() {
-      if (this.worldMode === 'secret-base' || this.worldMode === 'school-interior') {
+      if (this.worldMode === 'secret-base' || this.worldMode === 'school-interior' || this.worldMode === 'house-interior') {
         return new THREE.Vector3(this.basePos.x, this.basePos.y + this.altitude, this.basePos.z);
       }
       if (this.worldMode === 'highway-drive' && this.carObj) {

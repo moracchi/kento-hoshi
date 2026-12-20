@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -33,7 +33,7 @@
         <span class="chip chip-yellow">🎒 おつかい＆きせかえ</span>
         <span class="chip chip-blue">🚗 高速IC＆マイカー爆走</span>
         <span class="chip chip-pink">🎮 全9種ミニゲーム</span>
-        <span class="chip chip-purple">🏫 校内3D探検＆ひみつきち</span>
+        <span class="chip chip-purple">🏠 マイルーム＆🏫 校内3D探検</span>
       </div>
       <button id="btnStart" class="btn-start">
         <span>🚶 ほしへ しゅっぱつ！</span>
@@ -187,6 +187,7 @@
           <ul class="spot-list">
             <li><strong>🎒 おつかいクエスト＆きせかえ</strong>：光の柱をめぐっておつかいを達成すると、王冠・運転士・コックなどの<strong>3Dきせかえ</strong>と<strong>便利アイテム</strong>がもらえるよ！</li>
             <li><strong>🚗 高速道路IC＆マイカー</strong>：みなみIC・きたICからオープンカーで防音ガラス高速道路を爆走できるよ！</li>
+            <li><strong>🏠 けんちゃん家（3Dマイルーム！）</strong>：おうちの中へ入ると、<strong>🎨 おえかきボード</strong>（描いた絵が壁の額縁＆イーゼルに飾られるよ！）、<strong>📺 ライブ3Dテレビ（5ch）</strong>、<strong>🛏️ ぽよんベッド（ひとやすみで時間切替＆元気UP）</strong>、<strong>🎹 弾けるミニピアノ</strong>、<strong>🏆 ガチャフィギュア棚</strong>、<strong>🍰 おやつテーブル</strong>であそべるよ！</li>
             <li><strong>🏫 けんちゃん小学校（校内3D探検！）</strong>：校舎の中へ入ると、2ねん1くみ・スマイルルーム・プレイルーム・すずのま・Aそうこ・こうちょうしつ・すいそうのみち・しょくいんしつ等<strong>全11エリア</strong>を探検！ボウリング・ガチャ・ふうせん・逃げるねこ等のしかけで<strong>「3Dさんすう学校 大ぼうけん！」</strong>を遊べるよ！</li>
             <li><strong>🎮 全9種のミニゲーム</strong>：小学校（黒板＆校内3D）・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
             <li><strong>🛗 ほしエレベーター</strong>：地層や鉱石を眺めながら星の中心ひみつきちやうらがわへ行けるよ</li>
@@ -537,6 +538,83 @@
     </div>
   </div>
 
+  <!-- 🏠 けんちゃん家（3Dマイルーム）トップバー＆おえかきボード＆ミニピアノ -->
+  <div id="houseTopBar" class="house-topbar hidden">
+    <button id="houseBtnDraw" class="sch-pill-btn house-pill-draw">🎨 おえかき</button>
+    <button id="houseBtnTheme" class="sch-pill-btn house-pill-theme">🎨 へやのいろ</button>
+    <button id="houseBtnExit" class="sch-pill-btn sch-pill-exit">🚪 そとへ でる</button>
+  </div>
+
+  <!-- 🎨 おえかきボード モーダル -->
+  <div id="houseDrawModal" class="modal-backdrop hidden">
+    <div class="modal-card house-draw-card">
+      <div class="modal-head">
+        <h2>🎨 けんちゃんのおえかきボード</h2>
+        <button id="btnCloseDraw" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <p class="house-modal-sub">描いた絵を「🖼️ へやに かざる！」すると、3Dイーゼル＆壁の大きな額縁にそのまま飾られるよ！（初回 🪙+3）</p>
+      <div class="house-draw-wrap">
+        <canvas id="houseDrawCanvas" class="house-draw-canvas" width="512" height="384"></canvas>
+      </div>
+      <div class="house-draw-row">
+        <button class="dcol-btn active" data-dcol="#fa5252" style="background:#fa5252" aria-label="あか"></button>
+        <button class="dcol-btn" data-dcol="#ff922b" style="background:#ff922b" aria-label="オレンジ"></button>
+        <button class="dcol-btn" data-dcol="#ffd43b" style="background:#ffd43b" aria-label="きいろ"></button>
+        <button class="dcol-btn" data-dcol="#40c057" style="background:#40c057" aria-label="みどり"></button>
+        <button class="dcol-btn" data-dcol="#339af0" style="background:#339af0" aria-label="あお"></button>
+        <button class="dcol-btn" data-dcol="#7950f2" style="background:#7950f2" aria-label="むらさき"></button>
+        <button class="dcol-btn" data-dcol="#f06595" style="background:#f06595" aria-label="ピンク"></button>
+        <button class="dcol-btn" data-dcol="#212529" style="background:#212529" aria-label="くろ"></button>
+        <button class="dcol-btn dcol-special" data-dcol="rainbow" title="にじいろペン">🌈</button>
+        <button class="dcol-btn dcol-special" data-dcol="eraser" title="けしごむ">🧽</button>
+      </div>
+      <div class="house-draw-row">
+        <span class="house-tool-lbl">ふとさ</span>
+        <button class="dtool-btn" data-dsize="6">ほそい</button>
+        <button class="dtool-btn active" data-dsize="12">ふつう</button>
+        <button class="dtool-btn" data-dsize="22">ふとい</button>
+        <span class="house-tool-lbl">スタンプ</span>
+        <button class="dstamp-btn" data-dstamp="⭐">⭐</button>
+        <button class="dstamp-btn" data-dstamp="❤️">❤️</button>
+        <button class="dstamp-btn" data-dstamp="🚃">🚃</button>
+        <button class="dstamp-btn" data-dstamp="🦕">🦕</button>
+        <button class="dstamp-btn" data-dstamp="🌸">🌸</button>
+        <button class="dstamp-btn" data-dstamp="👑">👑</button>
+      </div>
+      <div class="house-draw-actions">
+        <button id="btnDrawUndo" class="house-act-btn">↩️ もどす</button>
+        <button id="btnDrawClear" class="house-act-btn house-act-clear">🗑️ ぜんぶけす</button>
+        <button id="btnDrawSave" class="house-act-btn house-act-save">🖼️ へやに かざる！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🎹 ミニピアノ モーダル -->
+  <div id="housePianoModal" class="modal-backdrop hidden">
+    <div class="modal-card house-piano-card">
+      <div class="modal-head">
+        <h2>🎹 けんちゃんのミニピアノ</h2>
+        <button id="btnClosePiano" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <p class="house-modal-sub">けんばんをタップ（PCは A〜K キー）でえんそう！ 自動えんそうもきけるよ♪</p>
+      <div class="piano-keys">
+        <button class="piano-key" data-note="C4"><span class="pk-jp">ド</span><span class="pk-k">A</span></button>
+        <button class="piano-key" data-note="D4"><span class="pk-jp">レ</span><span class="pk-k">S</span></button>
+        <button class="piano-key" data-note="E4"><span class="pk-jp">ミ</span><span class="pk-k">D</span></button>
+        <button class="piano-key" data-note="F4"><span class="pk-jp">ファ</span><span class="pk-k">F</span></button>
+        <button class="piano-key" data-note="G4"><span class="pk-jp">ソ</span><span class="pk-k">G</span></button>
+        <button class="piano-key" data-note="A4"><span class="pk-jp">ラ</span><span class="pk-k">H</span></button>
+        <button class="piano-key" data-note="B4"><span class="pk-jp">シ</span><span class="pk-k">J</span></button>
+        <button class="piano-key" data-note="C5"><span class="pk-jp">ド↑</span><span class="pk-k">K</span></button>
+      </div>
+      <div class="piano-songs">
+        <button class="piano-song-btn" data-song="twinkle">⭐ きらきらぼし</button>
+        <button class="piano-song-btn" data-song="sobu">🚃 総武線メロディ</button>
+        <button class="piano-song-btn" data-song="chime">🏫 学校チャイム</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Three.js 読み込み失敗時のエラー表示 -->
   <div id="errorScreen" class="overlay-screen hidden">
     <div class="title-card">
@@ -547,18 +625,19 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=13"></script>
-  <script src="js/textures.js?v=13"></script>
-  <script src="js/audio.js?v=13"></script>
-  <script src="js/world-infra.js?v=13"></script>
-  <script src="js/world-buildings.js?v=13"></script>
-  <script src="js/secret-base.js?v=13"></script>
-  <script src="js/school-interior.js?v=13"></script>
-  <script src="js/minigames.js?v=13"></script>
-  <script src="js/shop.js?v=13"></script>
-  <script src="js/quests.js?v=13"></script>
-  <script src="js/pet.js?v=13"></script>
-  <script src="js/player.js?v=13"></script>
-  <script src="js/main.js?v=13"></script>
+  <script src="js/math-sphere.js?v=14"></script>
+  <script src="js/textures.js?v=14"></script>
+  <script src="js/audio.js?v=14"></script>
+  <script src="js/world-infra.js?v=14"></script>
+  <script src="js/world-buildings.js?v=14"></script>
+  <script src="js/secret-base.js?v=14"></script>
+  <script src="js/school-interior.js?v=14"></script>
+  <script src="js/house-interior.js?v=14"></script>
+  <script src="js/minigames.js?v=14"></script>
+  <script src="js/shop.js?v=14"></script>
+  <script src="js/quests.js?v=14"></script>
+  <script src="js/pet.js?v=14"></script>
+  <script src="js/player.js?v=14"></script>
+  <script src="js/main.js?v=14"></script>
 </body>
 </html>

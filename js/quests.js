@@ -312,6 +312,9 @@
       if (step.targetId === 'school' && player.worldMode === 'school-interior') {
         return { quest: q, step };
       }
+      if (step.targetId === 'kenchan-house' && player.worldMode === 'house-interior') {
+        return { quest: q, step };
+      }
 
       if (player.worldMode !== 'planet') return null;
       const dir = this._findLandmarkDir(step.targetId);

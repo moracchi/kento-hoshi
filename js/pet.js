@@ -356,12 +356,12 @@
     }
 
     /** 毎フレーム追従＆アニメーション更新 */
-    update(dt, elapsed, player, elevRide, schoolInterior) {
+    update(dt, elapsed, player, elevRide, schoolInterior, houseInterior) {
       if (this.type === 'none') {
         this.root.visible = false;
         return;
       }
-      this.root.scale.setScalar(player.worldMode === 'school-interior' ? 0.7 : 1.0);
+      this.root.scale.setScalar(player.worldMode === 'school-interior' ? 0.7 : (player.worldMode === 'house-interior' ? 0.78 : 1.0));
 
       // 1. 3D地中エレベーター乗車中：キャビン内のけんちゃんの隣にちょこんと乗る！
       if (elevRide && elevRide.active) {
@@ -413,16 +413,17 @@
         return;
       }
 
-      // 4. 秘密基地・小学校校内フラット床追従
-      if (player.worldMode === 'secret-base' || player.worldMode === 'school-interior') {
-        const followDist = player.worldMode === 'school-interior' ? 1.15 : 1.6;
-        const sideOff = player.worldMode === 'school-interior' ? 0.35 : 0.5;
+      // 4. 秘密基地・小学校校内・けんちゃん家フラット床追従
+      if (player.worldMode === 'secret-base' || player.worldMode === 'school-interior' || player.worldMode === 'house-interior') {
+        const roomCtrl = player.worldMode === 'house-interior' ? houseInterior : (player.worldMode === 'school-interior' ? schoolInterior : null);
+        const followDist = roomCtrl ? 1.15 : 1.6;
+        const sideOff = roomCtrl ? 0.35 : 0.5;
         let targetX = player.basePos.x - player.facing.x * followDist + sideOff;
-        let targetZ = player.basePos.z - player.facing.z * followDist + (player.worldMode === 'school-interior' ? 0.15 : 0.4);
-        if (player.worldMode === 'school-interior' && schoolInterior && !schoolInterior.isWalkable(targetX, targetZ)) {
+        let targetZ = player.basePos.z - player.facing.z * followDist + (roomCtrl ? 0.15 : 0.4);
+        if (roomCtrl && !roomCtrl.isWalkable(targetX, targetZ)) {
           targetX = player.basePos.x - player.facing.x * 0.7;
           targetZ = player.basePos.z - player.facing.z * 0.7;
-          if (!schoolInterior.isWalkable(targetX, targetZ)) {
+          if (!roomCtrl.isWalkable(targetX, targetZ)) {
             targetX = player.basePos.x;
             targetZ = player.basePos.z;
           }
@@ -431,14 +432,14 @@
         const dz = targetZ - this.basePos.z;
         const dist = Math.hypot(dx, dz);
         let moving = false;
-        if (dist > 7.5 || (player.worldMode === 'school-interior' && schoolInterior && !schoolInterior.isWalkable(this.basePos.x, this.basePos.z))) {
+        if (dist > 7.5 || (roomCtrl && !roomCtrl.isWalkable(this.basePos.x, this.basePos.z))) {
           this.basePos.set(targetX, player.basePos.y, targetZ);
         } else if (dist > 0.35) {
           const step = Math.min(dist, dt * 6.8);
           const nx = this.basePos.x + (dx / dist) * step;
           const nz = this.basePos.z + (dz / dist) * step;
-          if (player.worldMode === 'school-interior' && schoolInterior) {
-            const fixed = schoolInterior.resolvePos(this.basePos.x, this.basePos.z, nx, nz, 0);
+          if (roomCtrl) {
+            const fixed = roomCtrl.resolvePos(this.basePos.x, this.basePos.z, nx, nz, 0);
             this.basePos.x = fixed.x;
             this.basePos.z = fixed.z;
           } else {

@@ -23,7 +23,7 @@
   });
   // iOS Safari でキャンバス・HUDをドラッグ中にページ全体がバウンスするのを防止
   document.addEventListener('touchmove', (e) => {
-    if (!e.target.closest('.modal-card, .title-card, .sch-board, .sch-cert')) {
+    if (e.target.closest('.house-draw-canvas') || !e.target.closest('.modal-card, .title-card, .sch-board, .sch-cert')) {
       e.preventDefault();
     }
   }, { passive: false });
@@ -272,6 +272,8 @@
     resetJoystick({});
     surfaceGroup.visible = false;
     secretBase.setActive(false);
+    if (houseInterior) houseInterior.setActive(false);
+    document.body.classList.remove('in-house');
     schoolInterior.setTimeMode(TIME_MODES[timeIndex].key);
     schoolInterior.setActive(true);
     const sp = schoolInterior.START_POS;
@@ -313,6 +315,51 @@
     showAnnounce('🌍 けんちゃん小学校から けんと星へ でたよ！');
   }
 
+  let houseInterior = null;
+
+  function enterHouseInterior() {
+    if (!houseInterior || player.worldMode === 'house-interior') return;
+    KenAudio.unlock();
+    KenAudio.playDepartureMelody(0);
+    resetJoystick({});
+    surfaceGroup.visible = false;
+    secretBase.setActive(false);
+    schoolInterior.setActive(false);
+    document.body.classList.remove('in-school', 'school-adventure');
+    houseInterior.setTimeMode(TIME_MODES[timeIndex].key);
+    houseInterior.setActive(true);
+    const sp = houseInterior.START_POS;
+    player.enterHouseInterior(sp.x, sp.z, sp.dirX, sp.dirZ);
+    document.body.classList.add('in-house');
+    applyTimeVisuals(1, true);
+    camInitialized = false;
+    showAnnounce('🏠 けんちゃん家へ ようこそ！ 🎨おえかき・📺TV・🛏️ベッド・🎹ピアノであそべるよ！');
+  }
+
+  function exitHouseInterior() {
+    if (!houseInterior || player.worldMode !== 'house-interior') return;
+    KenAudio.unlock();
+    KenAudio.playTrainExit();
+    resetJoystick({});
+    houseInterior.setActive(false);
+    document.body.classList.remove('in-house');
+    surfaceGroup.visible = true;
+    const hs = buildings.house;
+    if (hs && hs.exitDir) {
+      player.teleportToPlanet(hs.exitDir, hs.forward);
+    } else {
+      const lm = KenSphere.WorldRegistry.landmarks.find((l) => l.id === 'kenchan-house');
+      if (lm) {
+        const b = KenSphere.buildTangentBasis(lm.dir, 0);
+        const safeDir = lm.dir.clone().multiplyScalar(R).addScaledVector(b.forward, 5.2).normalize();
+        player.teleportToPlanet(safeDir, b.right);
+      }
+    }
+    applyTimeVisuals(1, true);
+    camInitialized = false;
+    showAnnounce('🌍 けんちゃん家から けんと星へ でたよ！');
+  }
+
   function syncPetUI() {
     if (!btnPatPet || !petBtnIcon) return;
     if (pet.type === 'none') {
@@ -341,6 +388,7 @@
     player.applyCostume(questMgr.state.equippedCostume);
     player.setItems(questMgr.getItemFlags());
     player.setShopPerks(shopMgr.getActivePerks());
+    if (houseInterior) houseInterior.refreshTrophyShelf();
     if (questCountLabel) {
       questCountLabel.textContent = questMgr.state.completed.length + '/' + KenQuests.QUESTS.length;
     }
@@ -370,6 +418,53 @@
   miniGames.onProgressChange = syncStarUI;
   syncStarUI(miniGames.getStats());
 
+  houseInterior = KenHouseInterior.buildHouseInterior(scene, {
+    onExitHouse: function () {
+      exitHouseInterior();
+    },
+    onEarnCoins: function (amount) {
+      miniGames.addCoins(amount || 1);
+    },
+    onAnnounce: function (msg) {
+      showAnnounce(msg);
+    },
+    getStats: function () {
+      return miniGames.getStats();
+    },
+    getGachaMap: function () {
+      return shopMgr.state.gacha;
+    },
+    onRestInBed: function () {
+      timeIndex = (timeIndex + 1) % TIME_MODES.length;
+      const t = TIME_MODES[timeIndex];
+      timeIconEl.textContent = t.icon;
+      timeLabelEl.textContent = t.label;
+      schoolInterior.setTimeMode(t.key);
+      houseInterior.setTimeMode(t.key);
+      applyTimeVisuals(1, true);
+      player.activateSpeedBoost(20);
+      if (t.key === 'day') {
+        miniGames.addCoins(2);
+        showAnnounce('☀️ おはよう！ ぐっすり寝て げんき100%！ 20びょうスピードUP & 🪙+2！');
+      } else if (t.key === 'evening') {
+        showAnnounce('🌇 おひるねしたら ゆうがたになったよ！ 20びょうスピードUP!!');
+      } else {
+        showAnnounce('🌙 よるになったよ！ あったかいナイトランプが てらしてくれるよ♪');
+      }
+    },
+    onEatSnack: function () {
+      player.activateSpeedBoost(20);
+      if (pet.type !== 'none') pet.pat();
+      showAnnounce('🍰 いちごケーキ＆ジュース おいしい！ 20びょう間 スピードUP!!');
+    },
+    onOpenShop: function (tab) {
+      openShopModal(tab || 'gacha');
+    },
+    onOpenCostumes: function () {
+      openQuestModal('costumes');
+    }
+  });
+
   /* ---------- 🪙 メダルショップ＆ガチャ モーダル ---------- */
   let currentShopTab = 'gacha';
   let lastGachaResult = null;
@@ -397,6 +492,9 @@
         schoolInterior.triggerPartyConfetti();
         setTimeout(() => schoolInterior.triggerPartyConfetti(), 450);
         showAnnounce('🎆 校内で 特大スタークラッカー れんぱつ！');
+      } else if (player.worldMode === 'house-interior') {
+        KenAudio.playFanfare();
+        showAnnounce('🎉 おへやで スターパーティー花火を うちあげたよ！');
       } else if (player.worldMode === 'secret-base') {
         secretBase.cycleTheme();
         KenAudio.playFanfare();
@@ -853,6 +951,11 @@
         showAnnounce('🎉 校内で クラッカー花火を うちあげたよ！');
         return;
       }
+      if (player.worldMode === 'house-interior') {
+        KenAudio.playFanfare();
+        showAnnounce('🎉 けんちゃん家で パーティークラッカーを ならしたよ！');
+        return;
+      }
       if (player.worldMode === 'secret-base') {
         KenAudio.playTimeShift();
         const themeName = secretBase.cycleTheme();
@@ -1009,6 +1112,15 @@
       scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, pr.fogDensity, k);
       return;
     }
+    // 🏠 けんちゃん家（3Dマイルーム）滞在中は部屋の時間帯プリセットに同期！
+    if (player.worldMode === 'house-interior' && houseInterior) {
+      const pr = houseInterior.getTimePreset();
+      const k = instant ? 1 : Math.min(1, dt * 3.6);
+      scene.background.lerp(_schBgTmp.setHex(pr.bg), k);
+      scene.fog.color.lerp(_schFogTmp.setHex(pr.fog), k);
+      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, pr.fogDensity, k);
+      return;
+    }
     // 秘密基地に滞在中は専用宇宙空間背景を維持
     if (player.worldMode === 'secret-base') {
       scene.background.setHex(0x090d1f);
@@ -1068,6 +1180,7 @@
     timeIconEl.textContent = t.icon;
     timeLabelEl.textContent = t.label;
     schoolInterior.setTimeMode(t.key);
+    if (houseInterior) houseInterior.setTimeMode(t.key);
     if (player.worldMode === 'school-interior') {
       showAnnounce(
         t.key === 'night'
@@ -1075,6 +1188,14 @@
           : (t.key === 'evening'
             ? '🌇 「ゆう」の がっこうに なったよ！ まどから ゆうやけが さしこむよ！'
             : '☀️ 「ひる」の がっこうに なったよ！ ともだちも とうこうしてきたよ！')
+      );
+    } else if (player.worldMode === 'house-interior') {
+      showAnnounce(
+        t.key === 'night'
+          ? '🌙 よるの けんちゃん家！ ナイトランプと ほしぞらが きれいだよ！'
+          : (t.key === 'evening'
+            ? '🌇 ゆうがたの けんちゃん家！ ゆうやけが さしこむよ！'
+            : '☀️ ひるの けんちゃん家！ あかるい まどから けんと星が見えるよ！')
       );
     } else {
       showAnnounce(t.icon + ' 「' + t.label + '」の けんと星に なったよ！');
@@ -1165,8 +1286,8 @@
 
     mapSpotsList.innerHTML = '';
 
-    // 校内滞在中は「🚪 がっこうの外へ出る」ショートカットを先頭に追加！
-    if (player.worldMode === 'school-interior') {
+    // 校内／けんちゃん家滞在中は「🚪 そとへ出る」ショートカットを先頭に追加！
+    if (player.worldMode === 'school-interior' || player.worldMode === 'house-interior') {
       const exitBtn = document.createElement('button');
       exitBtn.className = 'map-spot-btn selected';
       exitBtn.innerHTML =
@@ -1174,13 +1295,26 @@
         '<span class="map-spot-dist"><span class="map-warp-pill">でる</span></span>';
       exitBtn.addEventListener('click', () => {
         mapModal.classList.add('hidden');
-        exitSchoolInterior();
+        if (player.worldMode === 'house-interior') exitHouseInterior();
+        else exitSchoolInterior();
       });
       mapSpotsList.appendChild(exitBtn);
     }
 
-    // どこでもワープ所持時は「✨ ひみつきち」「🏫 小学校（校内）」直行ボタンも先頭に追加！
+    // どこでもワープ所持時は「🏠 けんちゃん家（おへや）」「🏫 小学校（校内）」「✨ ひみつきち」直行ボタンも追加！
     if (canWarp) {
+      const houseInBtn = document.createElement('button');
+      houseInBtn.className = 'map-spot-btn selected';
+      houseInBtn.innerHTML =
+        '<span>🏠 けんちゃん家（おへや）</span>' +
+        '<span class="map-spot-dist"><span class="map-warp-pill">⚡ワープ</span></span>';
+      houseInBtn.addEventListener('click', () => {
+        KenAudio.playTimeShift();
+        mapModal.classList.add('hidden');
+        enterHouseInterior();
+      });
+      mapSpotsList.appendChild(houseInBtn);
+
       const schoolInBtn = document.createElement('button');
       schoolInBtn.className = 'map-spot-btn selected';
       schoolInBtn.innerHTML =
@@ -1202,7 +1336,8 @@
         KenAudio.playTimeShift();
         mapModal.classList.add('hidden');
         schoolInterior.setActive(false);
-        document.body.classList.remove('in-school', 'school-adventure');
+        if (houseInterior) houseInterior.setActive(false);
+        document.body.classList.remove('in-school', 'school-adventure', 'in-house');
         surfaceGroup.visible = false;
         secretBase.setActive(true);
         secretBase.refreshBoard(miniGames.getStats());
@@ -1216,7 +1351,7 @@
     navTargets.forEach((lm, idx) => {
       const btn = document.createElement('button');
       btn.className = 'map-spot-btn' + (idx === navIndex ? ' selected' : '');
-      const distText = (player.worldMode === 'secret-base' || player.worldMode === 'school-interior')
+      const distText = (player.worldMode === 'secret-base' || player.worldMode === 'school-interior' || player.worldMode === 'house-interior')
         ? '地上'
         : Math.round(KenSphere.arcDistance(player.up, lm.dir)) + 'm';
       const sx = Math.round(lm.dir.x * R);
@@ -1233,7 +1368,8 @@
           mapModal.classList.add('hidden');
           secretBase.setActive(false);
           schoolInterior.setActive(false);
-          document.body.classList.remove('in-school', 'school-adventure');
+          if (houseInterior) houseInterior.setActive(false);
+          document.body.classList.remove('in-school', 'school-adventure', 'in-house');
           surfaceGroup.visible = true;
           // 建物の中心ではなく少し手前へ安全ワープ
           const b = KenSphere.buildTangentBasis(lm.dir, 0);
@@ -1479,6 +1615,7 @@
       isElevatorTraveling ||
       miniGames.active ||
       schoolInterior.isModalOpen() ||
+      (houseInterior && houseInterior.isModalOpen()) ||
       !elevatorModal.classList.contains('hidden') ||
       (icModal && !icModal.classList.contains('hidden')) ||
       (questModal && !questModal.classList.contains('hidden')) ||
@@ -1502,6 +1639,10 @@
       return;
     }
     if (player.worldMode === 'school-interior' && schoolInterior.handleKeyDown(e.code, e.key)) {
+      e.preventDefault();
+      return;
+    }
+    if (player.worldMode === 'house-interior' && houseInterior && houseInterior.handleKeyDown(e.code)) {
       e.preventDefault();
       return;
     }
@@ -1778,6 +1919,12 @@
       exitSchoolInterior();
     } else if (sp.type === 'school-action') {
       schoolInterior.triggerSpotAction(sp);
+    } else if (sp.type === 'enter-house') {
+      enterHouseInterior();
+    } else if (sp.type === 'exit-house') {
+      exitHouseInterior();
+    } else if (sp.type === 'house-action') {
+      if (houseInterior) houseInterior.triggerSpotAction(sp);
     } else if (sp.type === 'minigame') {
       KenAudio.playClick();
       resetJoystick({});
@@ -1856,7 +2003,7 @@
         const qNum = questMgr.state.completed.length + 1;
         questKicker.textContent = '📜 おつかい ' + qNum + '/' + KenQuests.QUESTS.length + (questMgr.state.step === 1 ? '（おとどけ中！）' : '');
         const tInfo = questMgr.getCurrentTargetInfo(player.worldMode);
-        if (tInfo && !tInfo.inSecretBase && tInfo.dir && player.worldMode !== 'secret-base' && player.worldMode !== 'school-interior') {
+        if (tInfo && !tInfo.inSecretBase && tInfo.dir && player.worldMode !== 'secret-base' && player.worldMode !== 'school-interior' && player.worldMode !== 'house-interior') {
           const d = Math.round(KenSphere.arcDistance(player.up, tInfo.dir));
           questBannerText.textContent = actStep.guide + ' (' + d + 'm)';
           const toT = tInfo.dir.clone().addScaledVector(player.up, -tInfo.dir.dot(player.up));
@@ -1943,6 +2090,25 @@
       );
       if (nearestSpotCache) {
         btnSpotAction.className = 'btn-spot theme-' + (nearestSpotCache.theme || 'school');
+        spotActionText.textContent = nearestSpotCache.buttonText + keySuffix;
+      } else {
+        btnSpotAction.classList.add('hidden');
+      }
+      return;
+    }
+
+    // 🏠 けんちゃん家（3Dマイルーム）モードの HUD
+    if (player.worldMode === 'house-interior' && houseInterior) {
+      areaIconEl.textContent = '🏠';
+      areaNameEl.textContent = 'けんちゃん家（マイルーム）';
+      compassTarget.textContent = '🎨 おえかき・📺 TV・🛏️ ベッド・🎹 ピアノであそぼう！';
+      compassArrow.style.transform = 'rotate(0deg)';
+      btnTrainAction.classList.add('hidden');
+      if (trainControlsRow) trainControlsRow.classList.add('hidden');
+
+      nearestSpotCache = houseInterior.findNearestSpot(player.basePos.x, player.basePos.z);
+      if (nearestSpotCache) {
+        btnSpotAction.className = 'btn-spot theme-' + (nearestSpotCache.theme || 'house');
         spotActionText.textContent = nearestSpotCache.buttonText + keySuffix;
       } else {
         btnSpotAction.classList.add('hidden');
@@ -2130,6 +2296,26 @@
         desiredTarget.copy(pPos).add(new THREE.Vector3(0, 1.05, 0)).addScaledVector(player.camForward, 1.8);
       }
       desiredUp.set(0, 1, 0);
+    } else if (player.worldMode === 'house-interior' && houseInterior) {
+      // 🏠 けんちゃん家（3Dマイルーム）専用カメラ（壁・天井クランプ付き！）
+      if (mode === 'first') {
+        desiredPos.set(pPos.x, Math.min(pPos.y + 1.24, 3.0), pPos.z);
+        const lookDir = player.camForward.clone().multiplyScalar(Math.cos(player.camPitch))
+          .addScaledVector(player.up, Math.sin(player.camPitch)).normalize();
+        desiredTarget.copy(desiredPos).addScaledVector(lookDir, 6);
+      } else if (mode === 'space') {
+        desiredPos.set(player.basePos.x * 0.35, 3.12, 4.15);
+        desiredTarget.set(0, 1.0, -1.6);
+      } else {
+        const dist = 3.2;
+        const pitch = THREE.MathUtils.clamp(player.camPitch, 0.06, 0.48);
+        const rawPos = pPos.clone()
+          .addScaledVector(player.camForward, -Math.cos(pitch) * dist)
+          .add(new THREE.Vector3(0, Math.sin(pitch) * dist + 1.48, 0));
+        desiredPos.copy(houseInterior.clampCameraPos(pPos.x, pPos.y + 1.15, pPos.z, rawPos.x, rawPos.y, rawPos.z));
+        desiredTarget.copy(pPos).add(new THREE.Vector3(0, 1.05, 0)).addScaledVector(player.camForward, 1.6);
+      }
+      desiredUp.set(0, 1, 0);
     } else if (player.worldMode === 'secret-base') {
       // 秘密基地内部専用カメラ（ドームの壁を突き抜けないよう安全クランプ）
       if (mode === 'first') {
@@ -2238,6 +2424,8 @@
       secretBase.update(dt, elapsed);
     } else if (player.worldMode === 'school-interior') {
       schoolInterior.update(dt, elapsed, player, camera);
+    } else if (player.worldMode === 'house-interior') {
+      if (houseInterior) houseInterior.update(dt, elapsed, player);
     } else {
       clouds.update(dt);
       sobuLine.update(dt, elapsed, gameStarted ? player.up : null);
@@ -2269,16 +2457,16 @@
       if (keys['KeyS'] || keys['ArrowDown']) mz -= 1;
 
       const isDash = dashToggle || !!(keys['ShiftLeft'] || keys['ShiftRight']);
-      player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key, secretBase, schoolInterior);
+      player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key, secretBase, schoolInterior, houseInterior);
       player.checkHighwayPedestrianBounce(dt, highway);
-      pet.update(dt, elapsed, player, elevRide, schoolInterior);
+      pet.update(dt, elapsed, player, elevRide, schoolInterior, houseInterior);
       updateHUD();
     } else if (gameStarted && player.worldMode === 'planet' && player.ridingTrain) {
       // モーダル中は電車だけ位置同期
-      player.update(dt, { moveX: 0, moveZ: 0, dash: false }, CAMERA_MODES[camModeIdx].key, secretBase, schoolInterior);
-      pet.update(dt, elapsed, player, elevRide, schoolInterior);
+      player.update(dt, { moveX: 0, moveZ: 0, dash: false }, CAMERA_MODES[camModeIdx].key, secretBase, schoolInterior, houseInterior);
+      pet.update(dt, elapsed, player, elevRide, schoolInterior, houseInterior);
     } else {
-      pet.update(dt, elapsed, player, elevRide, schoolInterior);
+      pet.update(dt, elapsed, player, elevRide, schoolInterior, houseInterior);
     }
 
     if (announceTimer > 0) {
