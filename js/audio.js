@@ -281,6 +281,22 @@
       }
       this._playTone(587.33, 1318.51, 0.22, 'triangle', 0.12, 0.5);
     }
+
+    /** ⛲ ツインタワー音楽ふんすいショーのキラキラメロディ */
+    playFountainShow() {
+      const seq = [
+        [523.25, 0.00], [659.25, 0.11], [783.99, 0.22], [1046.5, 0.33],
+        [987.77, 0.48], [1046.5, 0.60], [1318.51, 0.74], [1567.98, 0.90]
+      ];
+      seq.forEach(([f, d]) => this._playTone(f, f * 1.01, 0.24, 'sine', 0.11, d));
+    }
+
+    /** 📸 記念フォト・カメラシャッター音 */
+    playCameraShutter() {
+      this._playTone(1400, 420, 0.06, 'square', 0.09, 0);
+      this._playTone(900, 260, 0.07, 'triangle', 0.08, 0.055);
+      this._playTone(1046.5, 1318.51, 0.16, 'sine', 0.1, 0.14);
+    }
   }
 
   global.KenAudio = new SoundManager();

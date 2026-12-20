@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -32,7 +32,7 @@
       <div class="title-chips">
         <span class="chip chip-yellow">🎒 おつかい＆きせかえ</span>
         <span class="chip chip-blue">🚗 高速IC＆マイカー爆走</span>
-        <span class="chip chip-pink">🎮 全9種ミニゲーム</span>
+        <span class="chip chip-pink">🏙️ ツインタワー＆全10種ミニゲーム</span>
         <span class="chip chip-purple">🏠 マイルーム＆🏫 校内3D探検</span>
       </div>
       <button id="btnStart" class="btn-start">
@@ -187,9 +187,10 @@
           <ul class="spot-list">
             <li><strong>🎒 おつかいクエスト＆きせかえ</strong>：光の柱をめぐっておつかいを達成すると、王冠・運転士・コックなどの<strong>3Dきせかえ</strong>と<strong>便利アイテム</strong>がもらえるよ！</li>
             <li><strong>🚗 高速道路IC＆マイカー</strong>：みなみIC・きたICからオープンカーで防音ガラス高速道路を爆走できるよ！</li>
+            <li><strong>🏙️ けんちゃんツインタワー（新ランドマーク！）</strong>：青＆ピンクのめくれ窓タワーと水辺リフレクション広場が登場！昼・夕方（マジックアワー）・夜（サーチライト＆ネオンイルミ）で演出が変化し、<strong>🛗 歩ける屋上展望デッキ＆スカイダイブ台</strong>、<strong>✨ 4種イルミネーション切替</strong>、<strong>⛲ 音楽ふんすいショー</strong>、<strong>📸 記念フォト撮影＆保存</strong>、<strong>🎮 イルミ・ライトアップ大作戦！</strong>であそべるよ！空には<strong>🎈 遊覧ひこうせん「ツインタワー号」</strong>も飛んでいるよ！</li>
             <li><strong>🏠 けんちゃん家（3Dマイルーム！）</strong>：おうちの中へ入ると、<strong>🎨 おえかきボード</strong>（描いた絵が壁の額縁＆イーゼルに飾られるよ！）、<strong>📺 ライブ3Dテレビ（5ch）</strong>、<strong>🛏️ ぽよんベッド（ひとやすみで時間切替＆元気UP）</strong>、<strong>🎹 弾けるミニピアノ</strong>、<strong>🏆 ガチャフィギュア棚</strong>、<strong>🍰 おやつテーブル</strong>であそべるよ！</li>
             <li><strong>🏫 けんちゃん小学校（校内3D探検！）</strong>：校舎の中へ入ると、2ねん1くみ・スマイルルーム・プレイルーム・すずのま・Aそうこ・こうちょうしつ・すいそうのみち・しょくいんしつ等<strong>全11エリア</strong>を探検！ボウリング・ガチャ・ふうせん・逃げるねこ等のしかけで<strong>「3Dさんすう学校 大ぼうけん！」</strong>を遊べるよ！</li>
-            <li><strong>🎮 全9種のミニゲーム</strong>：小学校（黒板＆校内3D）・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
+            <li><strong>🎮 全10種のミニゲーム</strong>：ツインタワー・小学校（黒板＆校内3D）・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
             <li><strong>🛗 ほしエレベーター</strong>：地層や鉱石を眺めながら星の中心ひみつきちやうらがわへ行けるよ</li>
             <li><strong>🪙 メダルショップ＆ガチャ</strong>：街やミニゲーム・学校でためた<strong>ほしコイン（メダル）</strong>を右上の🪙ボタンで使おう！ガチャ図鑑・限定きせかえ＆ペット（ねこ・ドラゴン）・レインボーマイカー・キラキラ足あと・5連花火・校内虹カードがゲットできるよ！</li>
             <li><strong>🎆 街のギミック</strong>：ぽよん大ジャンプ台・打ち上げ花火・ほしコイン・スピードUP自販機を探してみてね</li>
@@ -388,7 +389,7 @@
         <h2>⭐ けんと星 スポットてちょう</h2>
         <button id="btnCloseMap" class="btn-close-modal" aria-label="とじる">✕</button>
       </div>
-      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 9</div>
+      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 10</div>
       <div id="mapWarpHint" class="map-warp-hint hidden">📡 どこでもワープ装置 ON！ 下のばしょをタップで一発ワープできるよ！</div>
       <div class="map-section-title">🎮 ミニゲームきろく</div>
       <div id="mapGamesList" class="map-games-list"></div>
@@ -615,6 +616,75 @@
     </div>
   </div>
 
+  <!-- 🏙️ けんちゃんツインタワー 展望＆ギミック選択モーダル -->
+  <div id="twinTowerModal" class="modal-backdrop hidden">
+    <div class="modal-card twin-card">
+      <div class="modal-head">
+        <h2>🏙️ けんちゃんツインタワー</h2>
+        <button id="btnCloseTwin" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <div id="twinLightStatus" class="twin-status-pill">☀️ ひる ／ イルミ：💎 オリジナル（青×ピンク）</div>
+      <div class="elev-floors">
+        <button id="btnTwinRoof" class="elev-floor-btn floor-twin-roof">
+          <span class="ef-icon">🔭</span>
+          <span class="ef-info">
+            <strong>屋上展望デッキへのぼる！（地上20m）</strong>
+            <small>青＆ピンクの屋上を歩いて散歩！🚀スカイダイブ台＆ボーナスコインも！</small>
+          </span>
+          <span class="ef-tag">展望リフト</span>
+        </button>
+        <button id="btnTwinGame" class="elev-floor-btn floor-twin-game">
+          <span class="ef-icon">🎮</span>
+          <span class="ef-info">
+            <strong>イルミ・ライトアップ大作戦！（ミニゲーム）</strong>
+            <small>光る窓や⭐をタップして虹色イルミを完成！⭐スター＆🪙ゲット！</small>
+          </span>
+          <span class="ef-tag">ミニゲーム</span>
+        </button>
+        <button id="btnTwinLight" class="elev-floor-btn floor-twin-light">
+          <span class="ef-icon">✨</span>
+          <span class="ef-info">
+            <strong>イルミネーションショーを切りかえる！</strong>
+            <small>オリジナル／🌈レインボー／🌸さくら／🌌オーロラの4モード！</small>
+          </span>
+          <span class="ef-tag">ライト演出</span>
+        </button>
+        <button id="btnTwinFountain" class="elev-floor-btn floor-twin-fountain">
+          <span class="ef-icon">⛲</span>
+          <span class="ef-info">
+            <strong>音楽ふんすいショーをスタート！</strong>
+            <small>水辺リフレクション広場からカラフルな噴水＆サーチライト演出！🪙+3</small>
+          </span>
+          <span class="ef-tag">ショー</span>
+        </button>
+        <button id="btnTwinPhoto" class="elev-floor-btn floor-twin-photo">
+          <span class="ef-icon">📸</span>
+          <span class="ef-info">
+            <strong>きねんフォトをとる！（写真ほぞんOK）</strong>
+            <small>水辺のベストアングルでけんちゃんと記念撮影！昼・夕・夜も切替できるよ</small>
+          </span>
+          <span class="ef-tag">フォト</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📸 ツインタワー記念フォトモード オーバーレイ -->
+  <div id="towerPhotoOverlay" class="photo-overlay hidden">
+    <div id="towerPhotoFlash" class="photo-flash"></div>
+    <div class="photo-frame-corner pfc-tl"></div>
+    <div class="photo-frame-corner pfc-tr"></div>
+    <div class="photo-frame-corner pfc-bl"></div>
+    <div class="photo-frame-corner pfc-br"></div>
+    <div id="towerPhotoCaption" class="photo-caption">📸 けんちゃんツインタワー</div>
+    <div class="photo-toolbar">
+      <button id="btnPhotoTime" class="photo-btn">☀️/🌇/🌙 時間</button>
+      <button id="btnPhotoLight" class="photo-btn">✨ イルミ</button>
+      <button id="btnPhotoSnap" class="photo-btn photo-btn-snap">📸 パシャッ！ほぞん</button>
+      <button id="btnPhotoExit" class="photo-btn photo-btn-exit">✕ もどる</button>
+    </div>
+  </div>
+
   <!-- Three.js 読み込み失敗時のエラー表示 -->
   <div id="errorScreen" class="overlay-screen hidden">
     <div class="title-card">
@@ -625,19 +695,20 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=14"></script>
-  <script src="js/textures.js?v=14"></script>
-  <script src="js/audio.js?v=14"></script>
-  <script src="js/world-infra.js?v=14"></script>
-  <script src="js/world-buildings.js?v=14"></script>
-  <script src="js/secret-base.js?v=14"></script>
-  <script src="js/school-interior.js?v=14"></script>
-  <script src="js/house-interior.js?v=14"></script>
-  <script src="js/minigames.js?v=14"></script>
-  <script src="js/shop.js?v=14"></script>
-  <script src="js/quests.js?v=14"></script>
-  <script src="js/pet.js?v=14"></script>
-  <script src="js/player.js?v=14"></script>
-  <script src="js/main.js?v=14"></script>
+  <script src="js/math-sphere.js?v=15"></script>
+  <script src="js/textures.js?v=15"></script>
+  <script src="js/audio.js?v=15"></script>
+  <script src="js/world-infra.js?v=15"></script>
+  <script src="js/twin-towers.js?v=15"></script>
+  <script src="js/world-buildings.js?v=15"></script>
+  <script src="js/secret-base.js?v=15"></script>
+  <script src="js/school-interior.js?v=15"></script>
+  <script src="js/house-interior.js?v=15"></script>
+  <script src="js/minigames.js?v=15"></script>
+  <script src="js/shop.js?v=15"></script>
+  <script src="js/quests.js?v=15"></script>
+  <script src="js/pet.js?v=15"></script>
+  <script src="js/player.js?v=15"></script>
+  <script src="js/main.js?v=15"></script>
 </body>
 </html>

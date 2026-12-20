@@ -142,6 +142,23 @@
   const qclearCoins = document.getElementById('qclearCoins');
   const btnCloseQuestClear = document.getElementById('btnCloseQuestClear');
 
+  // 🏙️ けんちゃんツインタワー モーダル＆記念フォトモード
+  const twinTowerModal = document.getElementById('twinTowerModal');
+  const btnCloseTwin = document.getElementById('btnCloseTwin');
+  const twinLightStatus = document.getElementById('twinLightStatus');
+  const btnTwinRoof = document.getElementById('btnTwinRoof');
+  const btnTwinGame = document.getElementById('btnTwinGame');
+  const btnTwinLight = document.getElementById('btnTwinLight');
+  const btnTwinFountain = document.getElementById('btnTwinFountain');
+  const btnTwinPhoto = document.getElementById('btnTwinPhoto');
+  const towerPhotoOverlay = document.getElementById('towerPhotoOverlay');
+  const towerPhotoFlash = document.getElementById('towerPhotoFlash');
+  const towerPhotoCaption = document.getElementById('towerPhotoCaption');
+  const btnPhotoTime = document.getElementById('btnPhotoTime');
+  const btnPhotoLight = document.getElementById('btnPhotoLight');
+  const btnPhotoSnap = document.getElementById('btnPhotoSnap');
+  const btnPhotoExit = document.getElementById('btnPhotoExit');
+
   // スポット＆スター手帳モーダル
   const mapModal = document.getElementById('mapModal');
   const btnCloseMap = document.getElementById('btnCloseMap');
@@ -237,6 +254,14 @@
   const clouds = KenInfra.buildClouds(surfaceGroup);
   const sobuLine = KenInfra.buildSobuLine(surfaceGroup);
   const highway = KenInfra.buildSoundproofHighway(surfaceGroup);
+  const twinTowers = KenTwinTowers.buildTwinTowers(surfaceGroup, {
+    onEarnCoins: function (amount) {
+      miniGames.addCoins(amount || 1);
+    },
+    onAnnounce: function (msg) {
+      showAnnounce(msg);
+    }
+  });
   const buildings = KenBuildings.buildAllBuildings(surfaceGroup);
 
   const secretBase = KenSecretBase.buildSecretBase(scene);
@@ -441,6 +466,7 @@
       timeLabelEl.textContent = t.label;
       schoolInterior.setTimeMode(t.key);
       houseInterior.setTimeMode(t.key);
+      twinTowers.setTimeMode(t.key);
       applyTimeVisuals(1, true);
       player.activateSpeedBoost(20);
       if (t.key === 'day') {
@@ -967,6 +993,151 @@
     });
   }
 
+  /* ---------- 🏙️ けんちゃんツインタワー ハブ＆記念フォトモード ---------- */
+  let towerPhotoMode = false;
+  let photoRewardedThisSession = false;
+
+  function openTwinTowerModal() {
+    KenAudio.unlock();
+    KenAudio.playClick();
+    if (twinLightStatus) {
+      const t = TIME_MODES[timeIndex];
+      twinLightStatus.textContent = t.icon + ' ' + t.label + ' ／ イルミ：' + twinTowers.getLightShowName();
+    }
+    if (twinTowerModal) twinTowerModal.classList.remove('hidden');
+  }
+
+  function enterTowerPhotoMode() {
+    KenAudio.unlock();
+    KenAudio.playClick();
+    if (twinTowerModal) twinTowerModal.classList.add('hidden');
+    resetJoystick({});
+    towerPhotoMode = true;
+    photoRewardedThisSession = false;
+    const shot = twinTowers.getPhotoShot();
+    player.teleportToPlanet(shot.poseDir, shot.poseFwd);
+    hud.classList.add('hidden');
+    if (towerPhotoOverlay) towerPhotoOverlay.classList.remove('hidden');
+    updatePhotoCaption();
+    camInitialized = false;
+  }
+
+  function exitTowerPhotoMode() {
+    if (!towerPhotoMode) return;
+    towerPhotoMode = false;
+    if (towerPhotoOverlay) towerPhotoOverlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    camInitialized = false;
+    KenAudio.playClick();
+  }
+
+  function updatePhotoCaption() {
+    if (!towerPhotoCaption) return;
+    const t = TIME_MODES[timeIndex];
+    towerPhotoCaption.textContent = '📸 けんちゃんツインタワー（' + t.icon + t.label + '・' + twinTowers.getLightShowName() + '）';
+  }
+
+  function snapTowerPhoto() {
+    KenAudio.unlock();
+    if (KenAudio.playCameraShutter) KenAudio.playCameraShutter();
+    if (towerPhotoFlash) {
+      towerPhotoFlash.classList.add('flash');
+      setTimeout(() => towerPhotoFlash.classList.remove('flash'), 260);
+    }
+    try {
+      renderer.render(scene, camera);
+      const out = document.createElement('canvas');
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const g = out.getContext('2d');
+      g.drawImage(canvas, 0, 0);
+      // 記念ポストカード枠＆文字スタンプを合成！
+      const bw = Math.max(8, Math.round(out.width * 0.012));
+      g.strokeStyle = 'rgba(255, 224, 102, 0.9)';
+      g.lineWidth = bw;
+      g.strokeRect(bw / 2, bw / 2, out.width - bw, out.height - bw);
+      const fs = Math.max(20, Math.round(out.width * 0.028));
+      g.font = '900 ' + fs + 'px "M PLUS Rounded 1c", sans-serif';
+      g.textAlign = 'right';
+      g.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      g.fillText('🏙️ けんちゃんツインタワー ★ けんと星', out.width - bw * 2 + 2, out.height - bw * 2 + 2);
+      g.fillStyle = '#fff3bf';
+      g.fillText('🏙️ けんちゃんツインタワー ★ けんと星', out.width - bw * 2, out.height - bw * 2);
+      const a = document.createElement('a');
+      a.download = 'kenchan-twin-towers.png';
+      a.href = out.toDataURL('image/png');
+      a.click();
+    } catch (_) {}
+    if (!photoRewardedThisSession) {
+      photoRewardedThisSession = true;
+      miniGames.addCoins(2);
+      if (towerPhotoCaption) towerPhotoCaption.textContent = '📸 パシャッ！きねん写真を保存したよ！ 🪙+2 ゲット！';
+      showAnnounce('📸 きねん写真を とったよ！ 🪙+2 ほしコイン ゲット！');
+    } else {
+      if (towerPhotoCaption) towerPhotoCaption.textContent = '📸 パシャッ！ばっちり とれたよ！';
+      showAnnounce('📸 ばっちり とれたよ！');
+    }
+  }
+
+  if (btnCloseTwin) btnCloseTwin.addEventListener('click', () => twinTowerModal.classList.add('hidden'));
+  if (twinTowerModal) {
+    twinTowerModal.addEventListener('click', (e) => {
+      if (e.target === twinTowerModal) twinTowerModal.classList.add('hidden');
+    });
+  }
+  if (btnTwinRoof) {
+    btnTwinRoof.addEventListener('click', () => {
+      KenAudio.unlock();
+      KenAudio.playElevatorDing();
+      twinTowerModal.classList.add('hidden');
+      const rInfo = twinTowers.getRooftopInfo();
+      player.teleportToPlanet(rInfo.spawnDir, rInfo.forward, rInfo.spawnAlt);
+      camInitialized = false;
+      showAnnounce('🔭 ツインタワー屋上展望デッキ（地上20m）へ到着！ スカイウォーク＆スカイダイブ台で遊べるよ！');
+    });
+  }
+  if (btnTwinGame) {
+    btnTwinGame.addEventListener('click', () => {
+      KenAudio.unlock();
+      KenAudio.playClick();
+      twinTowerModal.classList.add('hidden');
+      resetJoystick({});
+      miniGames.open('twintower');
+    });
+  }
+  if (btnTwinLight) {
+    btnTwinLight.addEventListener('click', () => {
+      KenAudio.unlock();
+      KenAudio.playTimeShift();
+      const nm = twinTowers.cycleLightShow();
+      if (twinLightStatus) {
+        const t = TIME_MODES[timeIndex];
+        twinLightStatus.textContent = t.icon + ' ' + t.label + ' ／ イルミ：' + nm;
+      }
+      showAnnounce('✨ ツインタワー イルミネーション：' + nm);
+    });
+  }
+  if (btnTwinFountain) {
+    btnTwinFountain.addEventListener('click', () => {
+      KenAudio.unlock();
+      twinTowerModal.classList.add('hidden');
+      const earned = twinTowers.triggerFountainShow();
+      showAnnounce(earned > 0
+        ? '⛲ 音楽ふんすいショー 開幕！！ サーチライト＆キラキラ水しぶき！ 🪙+' + earned + '！'
+        : '⛲ 音楽ふんすいショー 開幕！！ キラキラ水しぶきを たのしもう♪');
+    });
+  }
+  if (btnTwinPhoto) btnTwinPhoto.addEventListener('click', enterTowerPhotoMode);
+  if (btnPhotoTime) btnPhotoTime.addEventListener('click', () => { cycleTimeMode(); updatePhotoCaption(); });
+  if (btnPhotoLight) btnPhotoLight.addEventListener('click', () => {
+    KenAudio.unlock();
+    KenAudio.playTimeShift();
+    twinTowers.cycleLightShow();
+    updatePhotoCaption();
+  });
+  if (btnPhotoSnap) btnPhotoSnap.addEventListener('click', snapTowerPhoto);
+  if (btnPhotoExit) btnPhotoExit.addEventListener('click', exitTowerPhotoMode);
+
   /* ---------- 高速道路IC選択モーダル操作 ---------- */
   let activeIcSpot = null;
 
@@ -1181,6 +1352,7 @@
     timeLabelEl.textContent = t.label;
     schoolInterior.setTimeMode(t.key);
     if (houseInterior) houseInterior.setTimeMode(t.key);
+    twinTowers.setTimeMode(t.key);
     if (player.worldMode === 'school-interior') {
       showAnnounce(
         t.key === 'night'
@@ -1240,8 +1412,8 @@
   /* ---------- 方角コンパス＆スポット手帳 ---------- */
   const navTargets = KenSphere.WorldRegistry.landmarks.slice();
   let navIndex = 0;
-  const houseIdx = navTargets.findIndex((l) => l.id === 'kenchan-house');
-  if (houseIdx >= 0) navIndex = houseIdx;
+  const twinIdx = navTargets.findIndex((l) => l.id === 'twin-towers');
+  if (twinIdx >= 0) navIndex = twinIdx;
 
   compassBar.addEventListener('click', () => {
     KenAudio.unlock();
@@ -1372,9 +1544,13 @@
           document.body.classList.remove('in-school', 'school-adventure', 'in-house');
           surfaceGroup.visible = true;
           // 建物の中心ではなく少し手前へ安全ワープ
-          const b = KenSphere.buildTangentBasis(lm.dir, 0);
-          const safeDir = lm.dir.clone().multiplyScalar(R).addScaledVector(b.forward, 6.2).normalize();
-          player.teleportToPlanet(safeDir, b.forward.clone().negate());
+          if (lm.id === 'twin-towers') {
+            player.teleportToPlanet(twinTowers.plazaFrontDir, twinTowers.basis.forward.clone().negate());
+          } else {
+            const b = KenSphere.buildTangentBasis(lm.dir, 0);
+            const safeDir = lm.dir.clone().multiplyScalar(R).addScaledVector(b.forward, 6.2).normalize();
+            player.teleportToPlanet(safeDir, b.forward.clone().negate());
+          }
           applyTimeVisuals(1, true);
           camInitialized = false;
           showAnnounce('📡 「' + lm.name + '」へ 一発ワープしたよ！');
@@ -1613,10 +1789,12 @@
     return (
       !gameStarted ||
       isElevatorTraveling ||
+      towerPhotoMode ||
       miniGames.active ||
       schoolInterior.isModalOpen() ||
       (houseInterior && houseInterior.isModalOpen()) ||
       !elevatorModal.classList.contains('hidden') ||
+      (twinTowerModal && !twinTowerModal.classList.contains('hidden')) ||
       (icModal && !icModal.classList.contains('hidden')) ||
       (questModal && !questModal.classList.contains('hidden')) ||
       (questClearModal && !questClearModal.classList.contains('hidden')) ||
@@ -1647,8 +1825,10 @@
       return;
     }
     if (e.code === 'Escape') {
+      if (towerPhotoMode) { exitTowerPhotoMode(); return; }
       helpModal.classList.add('hidden');
       elevatorModal.classList.add('hidden');
+      if (twinTowerModal) twinTowerModal.classList.add('hidden');
       if (icModal) icModal.classList.add('hidden');
       if (questModal) questModal.classList.add('hidden');
       if (questClearModal) questClearModal.classList.add('hidden');
@@ -1925,6 +2105,15 @@
       exitHouseInterior();
     } else if (sp.type === 'house-action') {
       if (houseInterior) houseInterior.triggerSpotAction(sp);
+    } else if (sp.type === 'twin-tower') {
+      resetJoystick({});
+      openTwinTowerModal();
+    } else if (sp.type === 'twin-tower-down') {
+      KenAudio.playElevatorDing();
+      const rInfo = twinTowers.getRooftopInfo();
+      player.teleportToPlanet(rInfo.groundDir, rInfo.groundFwd);
+      camInitialized = false;
+      showAnnounce('🛗 ツインタワー 1階ロビーへ おりたよ！');
     } else if (sp.type === 'minigame') {
       KenAudio.playClick();
       resetJoystick({});
@@ -2145,6 +2334,9 @@
         KenAudio.playTrainChime();
         showAnnounce('🚉 まもなく「' + tr.justStoppedAt + '」に とまります');
       }
+    } else if (twinTowers.isOnRooftop(player)) {
+      areaIconEl.textContent = '🏙️';
+      areaNameEl.textContent = 'ツインタワー 屋上デッキ';
     } else if (player.altitude > 4.2 && KenSphere.WorldRegistry.highwayCircle.distanceFromDir(player.up) < 4.2) {
       areaIconEl.textContent = '🛣️';
       areaNameEl.textContent = '防音ガラス高速（とほ散歩中！）';
@@ -2174,9 +2366,16 @@
       }
     }
 
-    // 2. 近くのスポット（ミニゲーム・エレベーター）判定
+    // 2. 近くのスポット（ミニゲーム・エレベーター・ツインタワー屋上降下）判定
     nearestSpotCache = null;
-    if (!player.ridingTrain) {
+    if (!player.ridingTrain && twinTowers.isOnRooftop(player)) {
+      nearestSpotCache = {
+        id: 'twin-tower-down',
+        type: 'twin-tower-down',
+        buttonText: '🛗 ツインタワー 1階ロビーへおりる' + keySuffix,
+        theme: 'park'
+      };
+    } else if (!player.ridingTrain) {
       const spots = KenSphere.WorldRegistry.interactables;
       let bestD = Infinity;
       for (let i = 0; i < spots.length; i++) {
@@ -2241,6 +2440,26 @@
       );
       camera.up.set(0, 1, 0);
       camera.lookAt(0, 0, 0);
+      return;
+    }
+
+    // 📸 ツインタワー記念フォトモード専用ローアングルカメラ！
+    if (towerPhotoMode) {
+      const shot = twinTowers.getPhotoShot();
+      if (!camInitialized) {
+        camPosSmooth.copy(shot.camPos);
+        camTargetSmooth.copy(shot.targetPos);
+        camUpSmooth.copy(shot.up);
+        camInitialized = true;
+      } else {
+        const k = Math.min(1, dt * 6.5);
+        camPosSmooth.lerp(shot.camPos, k);
+        camTargetSmooth.lerp(shot.targetPos, k);
+        camUpSmooth.lerp(shot.up, k).normalize();
+      }
+      camera.position.copy(camPosSmooth);
+      camera.up.copy(camUpSmooth);
+      camera.lookAt(camTargetSmooth);
       return;
     }
 
@@ -2435,6 +2654,10 @@
         if (totalCoins % 5 === 0) {
           showAnnounce('🪙 ほしコイン ' + totalCoins + 'まい たっせい！');
         }
+      });
+      twinTowers.update(dt, elapsed, gameStarted ? player : null, () => {
+        const totalCoins = miniGames.addCoins(1);
+        showAnnounce('🪙 ツインタワー屋上コイン ゲット！（計 ' + totalCoins + 'まい）');
       });
     }
     applyTimeVisuals(dt, false);

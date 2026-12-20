@@ -3197,3 +3197,114 @@ body.in-house .announce-banner {
   .piano-key { height: 104px; }
   .pk-jp { font-size: 12px; }
 }
+
+/* =========================================================
+   🏙️ けんちゃんツインタワー モーダル ＆ 📸 記念フォトモード
+   ========================================================= */
+.twin-card {
+  width: min(490px, 95vw);
+  border-color: #e6399b;
+}
+
+.twin-status-pill {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e7f5ff, #fff0f6);
+  border: 2px solid #74c0fc;
+  color: #1864ab;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.floor-twin-roof     { background: linear-gradient(135deg, #e7f5ff, #d0ebff); border-color: #339af0; }
+.floor-twin-game     { background: linear-gradient(135deg, #fff0f6, #ffdeeb); border-color: #e6399b; }
+.floor-twin-light    { background: linear-gradient(135deg, #f3f0ff, #e5dbff); border-color: #7950f2; }
+.floor-twin-fountain { background: linear-gradient(135deg, #e6fcf5, #c3fae8); border-color: #20c997; }
+.floor-twin-photo    { background: linear-gradient(135deg, #fff9db, #ffe8cc); border-color: #fab005; }
+
+.photo-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.photo-flash {
+  position: fixed;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  pointer-events: none;
+}
+.photo-flash.flash { opacity: 0.92; transition: none; }
+
+.photo-frame-corner {
+  position: fixed;
+  width: 34px;
+  height: 34px;
+  border-color: rgba(255, 224, 102, 0.92);
+  border-style: solid;
+  pointer-events: none;
+}
+.pfc-tl { top: 18px; left: 18px; border-width: 4px 0 0 4px; border-radius: 6px 0 0 0; }
+.pfc-tr { top: 18px; right: 18px; border-width: 4px 4px 0 0; border-radius: 0 6px 0 0; }
+.pfc-bl { bottom: 18px; left: 18px; border-width: 0 0 4px 4px; border-radius: 0 0 0 6px; }
+.pfc-br { bottom: 18px; right: 18px; border-width: 0 4px 4px 0; border-radius: 0 0 6px 0; }
+
+.photo-caption {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(255, 224, 102, 0.85);
+  color: #fff3bf;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  backdrop-filter: blur(4px);
+}
+
+.photo-toolbar {
+  position: fixed;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.photo-btn {
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #ffffff;
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  font-family: var(--font-pop);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  touch-action: manipulation;
+}
+.photo-btn:active { transform: scale(0.96); }
+
+.photo-btn-snap {
+  background: linear-gradient(180deg, #ff66c4, #e6399b);
+  border-color: #fff3bf;
+  color: #ffffff;
+  padding: 10px 20px;
+}
+
+.photo-btn-exit {
+  background: rgba(255, 255, 255, 0.92);
+  color: #212529;
+}

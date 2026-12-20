@@ -98,6 +98,15 @@
       unit: 'てん',
       duration: 30,
       accent: '#22b8cf'
+    },
+    twintower: {
+      id: 'twintower',
+      title: '🏙️ ツインタワー イルミ・ライトアップ大作戦！',
+      subtitle: '青＆ピンクのタワーに光る窓や⭐をタップして 虹色イルミを完成させよう！',
+      goal: 18,
+      unit: 'てん',
+      duration: 28,
+      accent: '#e6399b'
     }
   };
 
@@ -337,6 +346,7 @@
       else if (id === 'train') this._runTrainStopGame(api);
       else if (id === 'park') this._runParkJumpGame(api);
       else if (id === 'highway') this._runHighwayRaceGame(api);
+      else if (id === 'twintower') this._runTwinTowerGame(api);
     }
 
     _showResult(gameId, score) {
@@ -1366,6 +1376,231 @@
         ctx.fillStyle = turboTimer > 0 ? '#4dabf7' : '#ffd43b';
         ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left';
         ctx.fillText((turboTimer > 0 ? '⚡ 160' : '🚗 100') + ' km/h', 16, 26);
+
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    }
+
+    /**
+     * 10. 🏙️ けんちゃんツインタワー：イルミ・ライトアップ大作戦！
+     * 青タワー（黄金窓）＆ピンクタワー（エメラルド窓）＆スカイブリッジに光るターゲットをタップ！
+     */
+    _runTwinTowerGame(api) {
+      const W = 420;
+      const H = 290;
+      this.stageEl.innerHTML =
+        '<canvas id="mgTwinCanvas" class="mg-game-canvas" width="' + W + '" height="' + H + '"></canvas>' +
+        '<div class="mg-canvas-tip">✨ 光る窓・⭐スカイブリッジ星をタップ！（☁️カミナリ雲はタップしないでね！）</div>';
+
+      const cv = document.getElementById('mgTwinCanvas');
+      const ctx = cv.getContext('2d');
+
+      // 11個の窓＆スカイブリッジスロット座標（左＝青タワー、右＝ピンクタワー、中央＝スカイブリッジ）
+      const slots = [
+        { x: 96,  y: 78,  tower: 'blue' },
+        { x: 146, y: 108, tower: 'blue' },
+        { x: 94,  y: 144, tower: 'blue' },
+        { x: 148, y: 182, tower: 'blue' },
+        { x: 96,  y: 214, tower: 'blue' },
+        { x: 210, y: 112, tower: 'bridge' }, // 虹星スポット！
+        { x: 274, y: 72,  tower: 'pink' },
+        { x: 326, y: 104, tower: 'pink' },
+        { x: 274, y: 142, tower: 'pink' },
+        { x: 326, y: 178, tower: 'pink' },
+        { x: 278, y: 214, tower: 'pink' }
+      ];
+      const activeItems = [];
+      const pops = [];
+      let spawnTimer = 0.25;
+      let feverFlash = 0;
+
+      const spawnOne = () => {
+        const free = slots.filter((s, idx) => !activeItems.some((it) => it.idx === idx));
+        if (free.length === 0) return;
+        const picked = free[Math.floor(Math.random() * free.length)];
+        const idx = slots.indexOf(picked);
+        const r = Math.random();
+        let kind = 'win';
+        if (picked.tower === 'bridge' || r < 0.16) kind = 'star';
+        else if (r > 0.84) kind = 'cloud';
+        activeItems.push({
+          idx,
+          x: picked.x,
+          y: picked.y,
+          tower: picked.tower,
+          kind,
+          life: kind === 'star' ? 1.55 : (kind === 'cloud' ? 1.7 : 1.95),
+          maxLife: kind === 'star' ? 1.55 : (kind === 'cloud' ? 1.7 : 1.95)
+        });
+      };
+
+      const onTap = (e) => {
+        e.preventDefault();
+        const rect = cv.getBoundingClientRect();
+        const cx = (e.clientX - rect.left) * (W / rect.width);
+        const cy = (e.clientY - rect.top) * (H / rect.height);
+        for (let i = activeItems.length - 1; i >= 0; i--) {
+          const it = activeItems[i];
+          if (Math.hypot(cx - it.x, cy - it.y) <= 32) {
+            activeItems.splice(i, 1);
+            if (it.kind === 'cloud') {
+              api.addCombo(false);
+              api.setScore(api.getScore() - 2);
+              KenAudio.playWrong();
+              pops.push({ x: it.x, y: it.y, txt: '⚡ -2', col: '#ff6b6b', life: 0.7 });
+            } else {
+              const c = api.addCombo(true);
+              const mult = c >= 5 ? 2 : 1;
+              const pts = (it.kind === 'star' ? 3 : 1) * mult;
+              api.setScore(api.getScore() + pts);
+              if (c >= 5) feverFlash = 0.8;
+              if (it.kind === 'star') KenAudio.playCoin();
+              else KenAudio.playCorrect();
+              pops.push({
+                x: it.x,
+                y: it.y,
+                txt: (it.kind === 'star' ? '🌟 +' : '✨ +') + pts,
+                col: it.kind === 'star' ? '#ffe066' : (it.tower === 'pink' ? '#63e6be' : '#ffd43b'),
+                life: 0.75
+              });
+            }
+            return;
+          }
+        }
+      };
+      cv.addEventListener('pointerdown', onTap);
+      this.cleanupFn = () => cv.removeEventListener('pointerdown', onTap);
+
+      let lastT = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(0.05, (now - lastT) / 1000);
+        lastT = now;
+        const sec = now / 1000;
+        if (feverFlash > 0) feverFlash = Math.max(0, feverFlash - dt);
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnOne();
+          if (activeItems.length < 3 && Math.random() < 0.55) spawnOne();
+          spawnTimer = Math.max(0.38, 0.72 - Math.min(0.28, api.getCombo() * 0.03));
+        }
+
+        // 夕暮れ〜夜景グラデーション空
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#0f1c47');
+        sky.addColorStop(0.62, '#2d3b75');
+        sky.addColorStop(1, '#d97b93');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // FEVERサーチライト演出
+        if (api.getCombo() >= 5 || feverFlash > 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.24;
+          const sw = Math.sin(sec * 4) * 55;
+          ctx.fillStyle = '#4dabf7';
+          ctx.beginPath(); ctx.moveTo(120, 48); ctx.lineTo(75 + sw, 0); ctx.lineTo(155 + sw, 0); ctx.fill();
+          ctx.fillStyle = '#ff66c4';
+          ctx.beginPath(); ctx.moveTo(300, 42); ctx.lineTo(255 - sw, 0); ctx.lineTo(335 - sw, 0); ctx.fill();
+          ctx.restore();
+        }
+
+        // ツインタワー本体シルエット＆パネル
+        // スカイブリッジ
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(172, 100, 76, 24);
+        ctx.fillStyle = '#ffe8a3';
+        ctx.fillRect(172, 224, 76, 18);
+
+        // 左：青タワー
+        const bGrad = ctx.createLinearGradient(62, 0, 182, 0);
+        bGrad.addColorStop(0, '#0b6fb3'); bGrad.addColorStop(0.5, '#1c9cf6'); bGrad.addColorStop(1, '#0b6fb3');
+        ctx.fillStyle = bGrad;
+        ctx.fillRect(62, 48, 120, 206);
+        ctx.beginPath(); ctx.ellipse(122, 48, 60, 12, 0, 0, Math.PI * 2); ctx.fill();
+
+        // 右：ピンクタワー
+        const pGrad = ctx.createLinearGradient(238, 0, 362, 0);
+        pGrad.addColorStop(0, '#b82578'); pGrad.addColorStop(0.5, '#ff4fb0'); pGrad.addColorStop(1, '#b82578');
+        ctx.fillStyle = pGrad;
+        ctx.fillRect(238, 38, 124, 216);
+        ctx.beginPath(); ctx.ellipse(300, 38, 62, 12, 0, 0, Math.PI * 2); ctx.fill();
+
+        // 水辺リフレクション
+        ctx.fillStyle = '#142048';
+        ctx.fillRect(0, 254, W, 36);
+        ctx.fillStyle = 'rgba(28,156,246,0.45)';
+        ctx.fillRect(72, 260, 100, 24);
+        ctx.fillStyle = 'rgba(255,79,176,0.45)';
+        ctx.fillRect(248, 260, 104, 24);
+
+        // タイトルロゴ
+        ctx.fillStyle = '#fff9db';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✨ けんちゃんツインタワー ✨', W / 2, 20);
+
+        // 光る窓＆ターゲット描画
+        for (let i = activeItems.length - 1; i >= 0; i--) {
+          const it = activeItems[i];
+          it.life -= dt;
+          if (it.life <= 0) {
+            if (it.kind !== 'cloud') api.addCombo(false);
+            activeItems.splice(i, 1);
+            continue;
+          }
+          const ratio = it.life / it.maxLife;
+          const pulse = 1 + Math.sin(sec * 12) * 0.08;
+          ctx.save();
+          ctx.translate(it.x, it.y);
+          ctx.scale(pulse, pulse);
+          if (it.kind === 'cloud') {
+            ctx.fillStyle = 'rgba(30,41,59,0.9)';
+            ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+            ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('⛈️', 0, 1);
+          } else if (it.kind === 'star') {
+            ctx.fillStyle = 'rgba(255, 224, 102, 0.92)';
+            ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🌟', 0, 1);
+          } else {
+            const col = it.tower === 'pink' ? '#2ecc71' : '#ffd43b';
+            ctx.fillStyle = col;
+            ctx.shadowColor = col;
+            ctx.shadowBlur = 14;
+            ctx.fillRect(-20, -18, 40, 36);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(-20, -18, 40, 36);
+            ctx.shadowBlur = 0;
+            ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('✨', 0, 1);
+          }
+          // 残り時間リング
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 加点ポップ
+        for (let i = pops.length - 1; i >= 0; i--) {
+          const p = pops[i];
+          p.life -= dt;
+          p.y -= dt * 36;
+          if (p.life <= 0) { pops.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.min(1, p.life * 2);
+          ctx.fillStyle = p.col;
+          ctx.font = 'bold 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(p.txt, p.x, p.y);
+          ctx.globalAlpha = 1;
+        }
 
         this.rafId = requestAnimationFrame(tick);
       };

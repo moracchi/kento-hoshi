@@ -555,13 +555,14 @@
       this._syncTransform();
     }
 
-    /** 地上の指定位置（エレベーター乗り場前・学校前など）へワープ到着する */
-    teleportToPlanet(entryDir, forwardDir) {
+    /** 地上の指定位置（エレベーター乗り場前・学校前・ツインタワー屋上など）へワープ到着する */
+    teleportToPlanet(entryDir, forwardDir, altOverride) {
       this.ridingTrain = null;
       this.worldMode = 'planet';
       this.mesh.scale.setScalar(1.0);
       this.up.copy(entryDir).normalize();
-      this.up = KenSphere.WorldRegistry.resolveCollisions(this.up, 0.5, 0.2);
+      const targetAlt = altOverride !== undefined ? altOverride : 0.2;
+      this.up = KenSphere.WorldRegistry.resolveCollisions(this.up, 0.5, targetAlt);
       const fwd = (forwardDir ? forwardDir.clone() : new THREE.Vector3(0, 1, 0));
       fwd.addScaledVector(this.up, -fwd.dot(this.up));
       if (fwd.lengthSq() < 1e-6) {
@@ -573,7 +574,9 @@
       this.facing.copy(fwd);
       this.camForward.copy(fwd);
       this.camPitch = 0.34;
-      this.altitude = KenSphere.WorldRegistry.getGroundHeight(this.up, 0.5);
+      this.altitude = altOverride !== undefined
+        ? Math.max(altOverride, KenSphere.WorldRegistry.getGroundHeight(this.up, altOverride + 0.5))
+        : KenSphere.WorldRegistry.getGroundHeight(this.up, 0.5);
       this.velY = 0;
       this.grounded = true;
       this.mesh.visible = true;
