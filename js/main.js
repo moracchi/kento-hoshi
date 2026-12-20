@@ -23,7 +23,7 @@
   });
   // iOS Safari でキャンバス・HUDをドラッグ中にページ全体がバウンスするのを防止
   document.addEventListener('touchmove', (e) => {
-    if (!e.target.closest('.modal-card, .title-card')) {
+    if (!e.target.closest('.modal-card, .title-card, .sch-board, .sch-cert')) {
       e.preventDefault();
     }
   }, { passive: false });
@@ -52,8 +52,19 @@
   const questCountLabel = document.getElementById('questCountLabel');
   const btnRemoteFirework = document.getElementById('btnRemoteFirework');
   const btnMap = document.getElementById('btnMap');
+  const btnShop = document.getElementById('btnShop');
   const starCountLabel = document.getElementById('starCountLabel');
   const coinCountLabel = document.getElementById('coinCountLabel');
+
+  // メダルショップ＆ガチャモーダル
+  const shopModal = document.getElementById('shopModal');
+  const btnCloseShop = document.getElementById('btnCloseShop');
+  const shopBalanceBadge = document.getElementById('shopBalanceBadge');
+  const shopTabBtns = document.querySelectorAll('#shopModal .s-tab');
+  const shopTabGacha = document.getElementById('shopTabGacha');
+  const shopTabWear = document.getElementById('shopTabWear');
+  const shopTabCustom = document.getElementById('shopTabCustom');
+  const shopTabUse = document.getElementById('shopTabUse');
 
   const btnTime = document.getElementById('btnTime');
   const timeIconEl = document.getElementById('timeIcon');
@@ -233,13 +244,75 @@
   const player = new KenPlayer.SpherePlayer(scene);
   const pet = new KenPet.CompanionPet(scene);
 
+  const schoolInterior = KenSchoolInterior.buildSchoolInterior(scene, {
+    onExitSchool: function () {
+      exitSchoolInterior();
+    },
+    onEarnCoins: function (amount) {
+      miniGames.addCoins(amount || 1);
+    },
+    onOpenSpeedMath: function () {
+      resetJoystick({});
+      miniGames.open('school');
+    },
+    onAdventureFinish: function (res) {
+      if (res) {
+        miniGames.recordExternalResult('school3d', res.score || 300, !!res.cleared, res.bonusCoins || 15);
+      }
+    },
+    onResetCamera: function () {
+      camInitialized = false;
+    }
+  });
+
+  function enterSchoolInterior() {
+    if (player.worldMode === 'school-interior') return;
+    KenAudio.unlock();
+    KenAudio.playDepartureMelody(1);
+    resetJoystick({});
+    surfaceGroup.visible = false;
+    secretBase.setActive(false);
+    schoolInterior.setActive(true);
+    const sp = schoolInterior.START_POS;
+    player.enterSchoolInterior(sp.x, sp.z, sp.dirX, sp.dirZ);
+    document.body.classList.add('in-school');
+    applyTimeVisuals(1, true);
+    camInitialized = false;
+    showAnnounce('🏫 けんちゃん小学校へ ようこそ！ 全11エリアを たんけんしよう！');
+  }
+
+  function exitSchoolInterior() {
+    if (player.worldMode !== 'school-interior') return;
+    KenAudio.unlock();
+    KenAudio.playTrainExit();
+    resetJoystick({});
+    schoolInterior.setActive(false);
+    document.body.classList.remove('in-school', 'school-adventure');
+    surfaceGroup.visible = true;
+    const sc = buildings.school;
+    if (sc && sc.exitDir) {
+      player.teleportToPlanet(sc.exitDir, sc.forward);
+    } else {
+      const lm = KenSphere.WorldRegistry.landmarks.find((l) => l.id === 'school');
+      if (lm) {
+        const b = KenSphere.buildTangentBasis(lm.dir, 0);
+        const safeDir = lm.dir.clone().multiplyScalar(R).addScaledVector(b.forward, 4.5).normalize();
+        player.teleportToPlanet(safeDir, b.forward);
+      }
+    }
+    applyTimeVisuals(1, true);
+    camInitialized = false;
+    showAnnounce('🌍 けんちゃん小学校から けんと星へ でたよ！');
+  }
+
   function syncPetUI() {
     if (!btnPatPet || !petBtnIcon) return;
     if (pet.type === 'none') {
       btnPatPet.classList.add('hidden');
     } else {
       btnPatPet.classList.remove('hidden');
-      petBtnIcon.textContent = pet.type === 'dog' ? '🐶' : '🤖';
+      const icons = { dog: '🐶', robo: '🤖', cat: '🐱', dragon: '🐉' };
+      petBtnIcon.textContent = icons[pet.type] || '🐶';
     }
   }
   syncPetUI();
@@ -252,12 +325,14 @@
     });
   }
 
-  /* ---------- おつかいクエスト＆きせかえ・アイテム管理 ---------- */
+  /* ---------- おつかいクエスト＆きせかえ・アイテム管理＆メダルショップ ---------- */
+  const shopMgr = new KenShop.ShopManager();
   const questMgr = new KenQuests.QuestManager(surfaceGroup, secretBase.group);
 
   function syncQuestAndPlayer() {
     player.applyCostume(questMgr.state.equippedCostume);
     player.setItems(questMgr.getItemFlags());
+    player.setShopPerks(shopMgr.getActivePerks());
     if (questCountLabel) {
       questCountLabel.textContent = questMgr.state.completed.length + '/' + KenQuests.QUESTS.length;
     }
@@ -266,6 +341,7 @@
     }
   }
   questMgr.onChange = syncQuestAndPlayer;
+  shopMgr.onChange = syncQuestAndPlayer;
   syncQuestAndPlayer();
 
   /* ---------- ミニゲーム管理＆スター進捗同期 ---------- */
@@ -278,10 +354,308 @@
     if (coinCountLabel) {
       coinCountLabel.textContent = String(stats.coins || 0);
     }
+    if (shopBalanceBadge) {
+      shopBalanceBadge.textContent = '🪙 もっているメダル：' + (stats.coins || 0) + 'まい';
+    }
     secretBase.refreshBoard(stats);
   }
   miniGames.onProgressChange = syncStarUI;
   syncStarUI(miniGames.getStats());
+
+  /* ---------- 🪙 メダルショップ＆ガチャ モーダル ---------- */
+  let currentShopTab = 'gacha';
+  let lastGachaResult = null;
+
+  function useShopConsumable(item) {
+    if (item.schoolAdventureOnly && !(player.worldMode === 'school-interior' && schoolInterior.isAdventureActive())) {
+      KenAudio.playWrong();
+      showAnnounce('🏫 「3Dさんすう学校 大ぼうけん！」のプレイ中に使えるよ！');
+      return;
+    }
+    if (item.id === 'petTreat' && pet.type === 'none') {
+      KenAudio.playWrong();
+      showAnnounce('🐾 まずはペットを「おやすみ中」以外にしてね！');
+      return;
+    }
+    if (!miniGames.spendCoins(item.price)) {
+      KenAudio.playWrong();
+      showAnnounce('🪙 メダルが たりないよ！（あと ' + (item.price - miniGames.getCoins()) + 'まい）');
+      return;
+    }
+    KenAudio.playPurchase();
+    if (shopModal) shopModal.classList.add('hidden');
+    if (item.id === 'megaFirework') {
+      if (player.worldMode === 'school-interior') {
+        schoolInterior.triggerPartyConfetti();
+        setTimeout(() => schoolInterior.triggerPartyConfetti(), 450);
+        showAnnounce('🎆 校内で 特大スタークラッカー れんぱつ！');
+      } else if (player.worldMode === 'secret-base') {
+        secretBase.cycleTheme();
+        KenAudio.playFanfare();
+        showAnnounce('🎆 ひみつきち スターパーティー発動！');
+      } else {
+        buildings.launchFireworks(player.up);
+        setTimeout(() => buildings.launchFireworks(player.up), 550);
+        showAnnounce('🎆 スター大はなび 5れんぱつ打ち上げ！！');
+      }
+    } else if (item.id === 'ultraDash') {
+      player.activateSpeedBoost(30);
+      KenAudio.playSuperJump();
+      showAnnounce('⚡ ウルトラダッシュ発動！ 30びょう間 スピード爆上がり！！');
+    } else if (item.id === 'petTreat') {
+      const msg = pet.pat(true);
+      if (msg) showAnnounce(msg);
+    } else if (item.id === 'schoolRainbowCard') {
+      schoolInterior.giveShopRainbowCard();
+      showAnnounce('🌈 にじいろカードを 1まい ゲットしたよ！');
+    }
+  }
+
+  function renderShopModal() {
+    if (!shopModal) return;
+    const coins = miniGames.getCoins();
+    if (shopBalanceBadge) shopBalanceBadge.textContent = '🪙 もっているメダル：' + coins + 'まい';
+    shopTabBtns.forEach((b) => b.classList.toggle('active', b.dataset.stab === currentShopTab));
+    shopTabGacha.classList.toggle('hidden', currentShopTab !== 'gacha');
+    shopTabWear.classList.toggle('hidden', currentShopTab !== 'wear');
+    shopTabCustom.classList.toggle('hidden', currentShopTab !== 'custom');
+    shopTabUse.classList.toggle('hidden', currentShopTab !== 'use');
+
+    // 1. 🎰 メダルガチャ＆図鑑タブ
+    if (currentShopTab === 'gacha') {
+      const gotCount = shopMgr.getGachaCount();
+      const totalFig = KenShop.GACHA_FIGURES.length;
+      const canRoll = coins >= KenShop.GACHA_COST;
+      let resHtml = '';
+      if (lastGachaResult) {
+        const fg = lastGachaResult.figure;
+        const rCls = 'rarity-' + fg.rarity;
+        resHtml =
+          '<div class="gacha-result ' + rCls + '">' +
+            '<div class="gr-top">' +
+              '<span class="gr-badge ' + rCls + '">' + fg.rarity + '</span>' +
+              (lastGachaResult.isNew ? '<span class="gr-new">✨ NEW!</span>' : '<span class="gr-dupe">かぶり還元 🪙+' + lastGachaResult.refund + '</span>') +
+            '</div>' +
+            '<div class="gr-icon">' + fg.icon + '</div>' +
+            '<div class="gr-name">' + fg.name + '</div>' +
+            '<div class="gr-desc">' + fg.desc + '</div>' +
+            (lastGachaResult.completeBonus ? '<div class="gr-comp">🎉 ぜんぶコンプリート！ 🪙+' + lastGachaResult.completeBonus + 'ボーナス！</div>' : '') +
+          '</div>';
+      }
+      shopTabGacha.innerHTML =
+        '<div class="gacha-hero">' +
+          '<div class="gacha-title">🎰 けんと星 メダルガチャ</div>' +
+          '<p class="gacha-sub">ハズレなし！ 全' + totalFig + '種のけんと星フィギュアをあつめよう！<br>かぶっても 🪙+' + KenShop.DUPE_REFUND + 'まい キャッシュバック！</p>' +
+          '<button id="btnRollGacha" class="btn-gacha-roll"' + (canRoll ? '' : ' disabled') + '>🎰 1回 まわす！（🪙 ' + KenShop.GACHA_COST + 'まい）</button>' +
+          resHtml +
+        '</div>' +
+        '<div class="shop-sec-title">🏆 フィギュア図鑑（' + gotCount + ' / ' + totalFig + '）</div>' +
+        '<div class="gacha-grid">' +
+          KenShop.GACHA_FIGURES.map((f) => {
+            const cnt = shopMgr.state.gacha[f.id] || 0;
+            return '<div class="gacha-cell ' + (cnt > 0 ? 'owned rarity-' + f.rarity : 'locked') + '" title="' + (cnt > 0 ? f.name + '：' + f.desc : '未入手') + '">' +
+              '<span class="gc-rar">' + f.rarity + '</span>' +
+              '<span class="gc-ic">' + (cnt > 0 ? f.icon : '❓') + '</span>' +
+              '<span class="gc-nm">' + (cnt > 0 ? f.name : '？？？') + '</span>' +
+              (cnt > 1 ? '<span class="gc-cnt">×' + cnt + '</span>' : '') +
+            '</div>';
+          }).join('') +
+        '</div>';
+      const rollBtn = document.getElementById('btnRollGacha');
+      if (rollBtn) {
+        rollBtn.addEventListener('click', () => {
+          KenAudio.unlock();
+          const res = shopMgr.rollGacha(miniGames);
+          if (!res.ok) {
+            KenAudio.playWrong();
+            showAnnounce('🪙 メダルが たりないよ！');
+            return;
+          }
+          KenAudio.playGachaRoll();
+          if (res.figure.rarity === 'SSR' || res.figure.rarity === 'SR') {
+            setTimeout(() => KenAudio.playFanfare(), 420);
+          }
+          lastGachaResult = res;
+          renderShopModal();
+        });
+      }
+    }
+
+    // 2. 👕 とくべつ 3Dきせかえ＆ペットタブ
+    if (currentShopTab === 'wear') {
+      shopTabWear.innerHTML = '<div class="shop-sec-title">👕 ショップ限定 3Dきせかえ</div>';
+      KenShop.SHOP_COSTUMES.forEach((c) => {
+        const owned = shopMgr.hasCostume(c.id);
+        const equipped = questMgr.state.equippedCostume === c.id;
+        const row = document.createElement('div');
+        row.className = 'shop-row' + (equipped ? ' active' : (owned ? ' owned' : ''));
+        row.innerHTML =
+          '<div class="sr-ic">' + c.icon + '</div>' +
+          '<div class="sr-info"><div class="sr-nm">' + c.name + '</div><div class="sr-desc">' + c.desc + '</div></div>' +
+          '<button class="sr-btn ' + (equipped ? 'equipped' : (owned ? 'equip' : (coins >= c.price ? 'buy' : 'poor'))) + '">' +
+            (equipped ? 'きがえ中' : (owned ? 'きがえる' : '🪙 ' + c.price)) +
+          '</button>';
+        row.querySelector('.sr-btn').addEventListener('click', () => {
+          KenAudio.unlock();
+          if (owned) {
+            KenAudio.playTimeShift();
+            questMgr.equipCostume(c.id, true);
+            showAnnounce('👕 「' + c.name + '」に きがえたよ！');
+          } else {
+            const res = shopMgr.buyCostume(c.id, miniGames);
+            if (!res.ok) { KenAudio.playWrong(); showAnnounce('🪙 メダルが たりないよ！'); return; }
+            KenAudio.playPurchase();
+            questMgr.equipCostume(c.id, true);
+            showAnnounce('🎉 「' + c.name + '」を ゲットして きがえたよ！');
+          }
+          renderShopModal();
+        });
+        shopTabWear.appendChild(row);
+      });
+
+      const pTitle = document.createElement('div');
+      pTitle.className = 'shop-sec-title';
+      pTitle.textContent = '🐾 ショップ限定 3Dペット';
+      shopTabWear.appendChild(pTitle);
+
+      KenShop.SHOP_PETS.forEach((p) => {
+        const owned = shopMgr.hasPet(p.id);
+        const active = pet.type === p.id;
+        const row = document.createElement('div');
+        row.className = 'shop-row' + (active ? ' active' : (owned ? ' owned' : ''));
+        row.innerHTML =
+          '<div class="sr-ic">' + p.icon + '</div>' +
+          '<div class="sr-info"><div class="sr-nm">' + p.name + '</div><div class="sr-desc">' + p.desc + '</div></div>' +
+          '<button class="sr-btn ' + (active ? 'equipped' : (owned ? 'equip' : (coins >= p.price ? 'buy' : 'poor'))) + '">' +
+            (active ? 'いっしょ！' : (owned ? 'よぶ' : '🪙 ' + p.price)) +
+          '</button>';
+        row.querySelector('.sr-btn').addEventListener('click', () => {
+          KenAudio.unlock();
+          if (owned) {
+            pet.setPetType(p.id);
+            syncPetUI();
+            const msg = pet.pat();
+            if (msg) showAnnounce(msg);
+          } else {
+            const res = shopMgr.buyPet(p.id, miniGames);
+            if (!res.ok) { KenAudio.playWrong(); showAnnounce('🪙 メダルが たりないよ！'); return; }
+            KenAudio.playPurchase();
+            pet.setPetType(p.id);
+            syncPetUI();
+            const msg = pet.pat();
+            showAnnounce('🎉 ' + p.name + ' が なかまに なったよ！ ' + (msg || ''));
+          }
+          renderShopModal();
+        });
+        shopTabWear.appendChild(row);
+      });
+    }
+
+    // 3. 🚗 マイカー塗装＆スーパー効果タブ
+    if (currentShopTab === 'custom') {
+      shopTabCustom.innerHTML = '<div class="shop-sec-title">✨ 3Dスーパーこうか（ON/OFFできるよ）</div>';
+      KenShop.SHOP_PERKS.forEach((pk) => {
+        const owned = shopMgr.hasPerk(pk.id);
+        const active = shopMgr.isPerkActive(pk.id);
+        const row = document.createElement('div');
+        row.className = 'shop-row' + (active ? ' active' : (owned ? ' owned' : ''));
+        row.innerHTML =
+          '<div class="sr-ic">' + pk.icon + '</div>' +
+          '<div class="sr-info"><div class="sr-nm">' + pk.name + '</div><div class="sr-desc">' + pk.desc + '</div></div>' +
+          '<button class="sr-btn ' + (active ? 'equipped' : (owned ? 'equip' : (coins >= pk.price ? 'buy' : 'poor'))) + '">' +
+            (owned ? (active ? 'ON 中' : 'OFF') : '🪙 ' + pk.price) +
+          '</button>';
+        row.querySelector('.sr-btn').addEventListener('click', () => {
+          KenAudio.unlock();
+          const res = shopMgr.buyOrTogglePerk(pk.id, miniGames);
+          if (!res.ok) { KenAudio.playWrong(); showAnnounce('🪙 メダルが たりないよ！'); return; }
+          if (res.bought) {
+            KenAudio.playPurchase();
+            showAnnounce('✨ 「' + pk.name + '」を ゲットしたよ！');
+          } else {
+            KenAudio.playClick();
+            showAnnounce(pk.icon + ' ' + pk.name + '：' + (res.active ? 'ON' : 'OFF'));
+          }
+          renderShopModal();
+        });
+        shopTabCustom.appendChild(row);
+      });
+
+      const cTitle = document.createElement('div');
+      cTitle.className = 'shop-sec-title';
+      cTitle.textContent = '🚗 マイカー ペイント（高速ドライブで変身！）';
+      shopTabCustom.appendChild(cTitle);
+
+      KenShop.CAR_PAINTS.forEach((cp) => {
+        const owned = shopMgr.hasCarPaint(cp.id);
+        const equipped = shopMgr.state.equippedCarPaint === cp.id;
+        const row = document.createElement('div');
+        row.className = 'shop-row' + (equipped ? ' active' : (owned ? ' owned' : ''));
+        row.innerHTML =
+          '<div class="sr-swatch" style="background:' + cp.color + '">' + cp.icon + '</div>' +
+          '<div class="sr-info"><div class="sr-nm">' + cp.name + '</div><div class="sr-desc">' + cp.desc + '</div></div>' +
+          '<button class="sr-btn ' + (equipped ? 'equipped' : (owned ? 'equip' : (coins >= cp.price ? 'buy' : 'poor'))) + '">' +
+            (equipped ? 'そうび中' : (owned ? 'ぬりかえ' : '🪙 ' + cp.price)) +
+          '</button>';
+        row.querySelector('.sr-btn').addEventListener('click', () => {
+          KenAudio.unlock();
+          const res = shopMgr.buyOrEquipCarPaint(cp.id, miniGames);
+          if (!res.ok) { KenAudio.playWrong(); showAnnounce('🪙 メダルが たりないよ！'); return; }
+          if (res.bought) KenAudio.playPurchase();
+          else KenAudio.playTimeShift();
+          showAnnounce('🚗 マイカーを「' + cp.name + '」に ぬりかえたよ！');
+          renderShopModal();
+        });
+        shopTabCustom.appendChild(row);
+      });
+    }
+
+    // 4. 🎉 いつでも使えるお楽しみアイテムタブ
+    if (currentShopTab === 'use') {
+      shopTabUse.innerHTML = '<div class="shop-sec-title">🎉 いつでも使える お楽しみアイテム</div>';
+      const inAdv = player.worldMode === 'school-interior' && schoolInterior.isAdventureActive();
+      KenShop.SHOP_CONSUMABLES.forEach((it) => {
+        const avail = (!it.schoolAdventureOnly || inAdv) && coins >= it.price;
+        const row = document.createElement('div');
+        row.className = 'shop-row';
+        row.innerHTML =
+          '<div class="sr-ic">' + it.icon + '</div>' +
+          '<div class="sr-info">' +
+            '<div class="sr-nm">' + it.name + '</div>' +
+            '<div class="sr-desc">' + it.desc + (it.schoolAdventureOnly && !inAdv ? '（※3Dさんすう大ぼうけん中に使えます）' : '') + '</div>' +
+          '</div>' +
+          '<button class="sr-btn ' + (avail ? 'buy' : 'poor') + '">🪙 ' + it.price + '</button>';
+        row.querySelector('.sr-btn').addEventListener('click', () => {
+          KenAudio.unlock();
+          useShopConsumable(it);
+        });
+        shopTabUse.appendChild(row);
+      });
+    }
+  }
+
+  function openShopModal(tab) {
+    KenAudio.unlock();
+    KenAudio.playClick();
+    if (tab) currentShopTab = tab;
+    renderShopModal();
+    if (shopModal) shopModal.classList.remove('hidden');
+  }
+
+  if (btnShop) btnShop.addEventListener('click', () => openShopModal());
+  if (btnCloseShop) btnCloseShop.addEventListener('click', () => shopModal.classList.add('hidden'));
+  if (shopModal) {
+    shopModal.addEventListener('click', (e) => {
+      if (e.target === shopModal) shopModal.classList.add('hidden');
+    });
+  }
+  shopTabBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      KenAudio.playClick();
+      currentShopTab = b.dataset.stab;
+      renderShopModal();
+    });
+  });
 
   // クエストクリア時のごほうびお祝いモーダル＆コイン加算
   questMgr.onQuestComplete = function (info) {
@@ -338,35 +712,46 @@
       questTabQuests.appendChild(row);
     });
 
-    // 2. きせかえタブ
+    // 2. きせかえタブ（おつかい報酬＋メダルショップ限定3Dきせかえも表示！）
     questTabCostumes.innerHTML = '';
     const cGrid = document.createElement('div');
     cGrid.className = 'costume-grid';
-    KenQuests.COSTUMES.forEach((c) => {
-      const unlocked = questMgr.state.unlockedCostumes.includes(c.id);
+    const allCostumes = KenQuests.COSTUMES.map((c) => Object.assign({ source: 'quest' }, c))
+      .concat(KenShop.SHOP_COSTUMES.map((c) => Object.assign({ source: 'shop' }, c)));
+    allCostumes.forEach((c) => {
+      const unlocked = c.source === 'shop'
+        ? shopMgr.hasCostume(c.id)
+        : questMgr.state.unlockedCostumes.includes(c.id);
       const equipped = questMgr.state.equippedCostume === c.id;
       const card = document.createElement('button');
       card.className = 'costume-card' + (equipped ? ' equipped' : '') + (!unlocked ? ' locked' : '');
       card.innerHTML =
-        '<div class="cc-icon">' + (unlocked ? c.icon : '🔒') + '</div>' +
-        '<div class="cc-name">' + (unlocked ? c.name : '？？？') + '</div>' +
-        '<div class="cc-desc">' + (unlocked ? (equipped ? '✨ いま着ているよ！' : c.desc) : 'おつかいクリアで解放！') + '</div>';
+        '<div class="cc-icon">' + (unlocked ? c.icon : (c.source === 'shop' ? '🪙' : '🔒')) + '</div>' +
+        '<div class="cc-name">' + (unlocked ? c.name : (c.source === 'shop' ? c.name : '？？？')) + '</div>' +
+        '<div class="cc-desc">' + (unlocked ? (equipped ? '✨ いま着ているよ！' : c.desc) : (c.source === 'shop' ? 'ショップで 🪙' + c.price + 'まい' : 'おつかいクリアで解放！')) + '</div>';
       if (unlocked) {
         card.addEventListener('click', () => {
           KenAudio.playTimeShift();
-          questMgr.equipCostume(c.id);
+          questMgr.equipCostume(c.id, c.source === 'shop');
           renderQuestModal();
           showAnnounce('👕 「' + c.name + '」に きがえたよ！');
+        });
+      } else if (c.source === 'shop') {
+        card.addEventListener('click', () => {
+          questModal.classList.add('hidden');
+          openShopModal('wear');
         });
       }
       cGrid.appendChild(card);
     });
     questTabCostumes.appendChild(cGrid);
 
-    // 2.5. ペットタブ（🐶 ぽち / 🤖 ミニロボ / おやすみ 切替＆なでなで）
+    // 2.5. ペットタブ（🐶 ぽち / 🤖 ミニロボ / 🐱 たま / 🐉 プチドラゴン / おやすみ）
     if (questTabPet) {
       questTabPet.innerHTML = '';
       KenPet.PET_LIST.forEach((pt) => {
+        const locked = !!pt.shopOnly && !shopMgr.hasPet(pt.id);
+        const shopInfo = pt.shopOnly ? KenShop.SHOP_PETS.find((x) => x.id === pt.id) : null;
         const active = pet.type === pt.id;
         const row = document.createElement('div');
         row.className = 'quest-row' + (active ? ' active' : '');
@@ -376,11 +761,18 @@
             '<div class="qr-title">' + pt.name + '</div>' +
             '<div class="qr-step">' + pt.desc + '</div>' +
           '</div>' +
-          '<button class="qr-btn ' + (active ? 'equipped' : '') + '">' + (active ? 'いっしょ！' : 'えらぶ') + '</button>';
+          '<button class="qr-btn ' + (active ? 'equipped' : '') + '">' +
+            (locked ? ('🪙 ' + (shopInfo ? shopInfo.price : 20)) : (active ? 'いっしょ！' : 'えらぶ')) +
+          '</button>';
         const btn = row.querySelector('.qr-btn');
         if (btn) {
           btn.addEventListener('click', () => {
             KenAudio.unlock();
+            if (locked) {
+              questModal.classList.add('hidden');
+              openShopModal('wear');
+              return;
+            }
             pet.setPetType(pt.id);
             syncPetUI();
             if (pt.id !== 'none') {
@@ -448,6 +840,11 @@
   if (btnRemoteFirework) {
     btnRemoteFirework.addEventListener('click', () => {
       KenAudio.unlock();
+      if (player.worldMode === 'school-interior') {
+        schoolInterior.triggerPartyConfetti();
+        showAnnounce('🎉 校内で クラッカー花火を うちあげたよ！');
+        return;
+      }
       if (player.worldMode === 'secret-base') {
         KenAudio.playTimeShift();
         const themeName = secretBase.cycleTheme();
@@ -593,6 +990,13 @@
       scene.fog.density = 0;
       return;
     }
+    // けんちゃん小学校 校内滞在中はあたたかい昼間の教室ライティングを維持
+    if (player.worldMode === 'school-interior') {
+      scene.background.setHex(0xf1e7d0);
+      scene.fog.color.setHex(0xf1e7d0);
+      scene.fog.density = 0.0085;
+      return;
+    }
     // 秘密基地に滞在中は専用宇宙空間背景を維持
     if (player.worldMode === 'secret-base') {
       scene.background.setHex(0x090d1f);
@@ -640,6 +1044,11 @@
 
   function cycleTimeMode() {
     KenAudio.unlock();
+    if (player.worldMode === 'school-interior') {
+      KenAudio.playClick();
+      showAnnounce('🏫 がっこうの中は いつでも あかるいよ！');
+      return;
+    }
     if (player.worldMode === 'secret-base') {
       const themeName = secretBase.cycleTheme();
       KenAudio.playTimeShift();
@@ -698,6 +1107,11 @@
   compassBar.addEventListener('click', () => {
     KenAudio.unlock();
     KenAudio.playClick();
+    if (player.worldMode === 'school-interior') {
+      const rm = schoolInterior.cycleNavRoom();
+      if (rm) showAnnounce('🧭 校内ガイド：「' + rm.icon + ' ' + rm.name + '」');
+      return;
+    }
     if (navTargets.length === 0) return;
     navIndex = (navIndex + 1) % navTargets.length;
   });
@@ -733,8 +1147,34 @@
 
     mapSpotsList.innerHTML = '';
 
-    // どこでもワープ所持時は「✨ ひみつきち（星の中心）」直行ボタンも先頭に追加！
+    // 校内滞在中は「🚪 がっこうの外へ出る」ショートカットを先頭に追加！
+    if (player.worldMode === 'school-interior') {
+      const exitBtn = document.createElement('button');
+      exitBtn.className = 'map-spot-btn selected';
+      exitBtn.innerHTML =
+        '<span>🚪 けんと星（そと）へ でる</span>' +
+        '<span class="map-spot-dist"><span class="map-warp-pill">でる</span></span>';
+      exitBtn.addEventListener('click', () => {
+        mapModal.classList.add('hidden');
+        exitSchoolInterior();
+      });
+      mapSpotsList.appendChild(exitBtn);
+    }
+
+    // どこでもワープ所持時は「✨ ひみつきち」「🏫 小学校（校内）」直行ボタンも先頭に追加！
     if (canWarp) {
+      const schoolInBtn = document.createElement('button');
+      schoolInBtn.className = 'map-spot-btn selected';
+      schoolInBtn.innerHTML =
+        '<span>🏫 けんちゃん小学校（校内）</span>' +
+        '<span class="map-spot-dist"><span class="map-warp-pill">⚡ワープ</span></span>';
+      schoolInBtn.addEventListener('click', () => {
+        KenAudio.playTimeShift();
+        mapModal.classList.add('hidden');
+        enterSchoolInterior();
+      });
+      mapSpotsList.appendChild(schoolInBtn);
+
       const baseBtn = document.createElement('button');
       baseBtn.className = 'map-spot-btn selected';
       baseBtn.innerHTML =
@@ -743,6 +1183,8 @@
       baseBtn.addEventListener('click', () => {
         KenAudio.playTimeShift();
         mapModal.classList.add('hidden');
+        schoolInterior.setActive(false);
+        document.body.classList.remove('in-school', 'school-adventure');
         surfaceGroup.visible = false;
         secretBase.setActive(true);
         secretBase.refreshBoard(miniGames.getStats());
@@ -756,7 +1198,7 @@
     navTargets.forEach((lm, idx) => {
       const btn = document.createElement('button');
       btn.className = 'map-spot-btn' + (idx === navIndex ? ' selected' : '');
-      const distText = player.worldMode === 'secret-base'
+      const distText = (player.worldMode === 'secret-base' || player.worldMode === 'school-interior')
         ? '地上'
         : Math.round(KenSphere.arcDistance(player.up, lm.dir)) + 'm';
       const sx = Math.round(lm.dir.x * R);
@@ -772,6 +1214,8 @@
           KenAudio.playTimeShift();
           mapModal.classList.add('hidden');
           secretBase.setActive(false);
+          schoolInterior.setActive(false);
+          document.body.classList.remove('in-school', 'school-adventure');
           surfaceGroup.visible = true;
           // 建物の中心ではなく少し手前へ安全ワープ
           const b = KenSphere.buildTangentBasis(lm.dir, 0);
@@ -1016,10 +1460,12 @@
       !gameStarted ||
       isElevatorTraveling ||
       miniGames.active ||
+      schoolInterior.isModalOpen() ||
       !elevatorModal.classList.contains('hidden') ||
       (icModal && !icModal.classList.contains('hidden')) ||
       (questModal && !questModal.classList.contains('hidden')) ||
       (questClearModal && !questClearModal.classList.contains('hidden')) ||
+      (shopModal && !shopModal.classList.contains('hidden')) ||
       !mapModal.classList.contains('hidden') ||
       !helpModal.classList.contains('hidden')
     );
@@ -1037,12 +1483,17 @@
       if (e.code === 'Enter' || e.code === 'Space') startGame();
       return;
     }
+    if (player.worldMode === 'school-interior' && schoolInterior.handleKeyDown(e.code, e.key)) {
+      e.preventDefault();
+      return;
+    }
     if (e.code === 'Escape') {
       helpModal.classList.add('hidden');
       elevatorModal.classList.add('hidden');
       if (icModal) icModal.classList.add('hidden');
       if (questModal) questModal.classList.add('hidden');
       if (questClearModal) questClearModal.classList.add('hidden');
+      if (shopModal) shopModal.classList.add('hidden');
       mapModal.classList.add('hidden');
       if (miniGames.active) miniGames.close();
       return;
@@ -1303,7 +1754,13 @@
     if (!nearestSpotCache || player.ridingTrain) return;
     KenAudio.unlock();
     const sp = nearestSpotCache;
-    if (sp.type === 'minigame') {
+    if (sp.type === 'enter-school') {
+      enterSchoolInterior();
+    } else if (sp.type === 'exit-school') {
+      exitSchoolInterior();
+    } else if (sp.type === 'school-action') {
+      schoolInterior.triggerSpotAction(sp);
+    } else if (sp.type === 'minigame') {
       KenAudio.playClick();
       resetJoystick({});
       miniGames.open(sp.gameId);
@@ -1381,7 +1838,7 @@
         const qNum = questMgr.state.completed.length + 1;
         questKicker.textContent = '📜 おつかい ' + qNum + '/' + KenQuests.QUESTS.length + (questMgr.state.step === 1 ? '（おとどけ中！）' : '');
         const tInfo = questMgr.getCurrentTargetInfo(player.worldMode);
-        if (tInfo && !tInfo.inSecretBase && tInfo.dir && player.worldMode !== 'secret-base') {
+        if (tInfo && !tInfo.inSecretBase && tInfo.dir && player.worldMode !== 'secret-base' && player.worldMode !== 'school-interior') {
           const d = Math.round(KenSphere.arcDistance(player.up, tInfo.dir));
           questBannerText.textContent = actStep.guide + ' (' + d + 'm)';
           const toT = tInfo.dir.clone().addScaledVector(player.up, -tInfo.dir.dot(player.up));
@@ -1432,6 +1889,46 @@
       if (trainControlsRow) trainControlsRow.classList.add('hidden');
       btnSpotAction.className = 'btn-spot theme-highway';
       spotActionText.textContent = '🛣️ 最寄りICで 車からおりる' + keySuffix;
+      return;
+    }
+
+    // けんちゃん小学校 校内モードの HUD
+    if (player.worldMode === 'school-interior') {
+      const aInfo = schoolInterior.getAreaInfo(player.basePos.x, player.basePos.z);
+      areaIconEl.textContent = aInfo.icon;
+      areaNameEl.textContent = aInfo.name;
+      btnTrainAction.classList.add('hidden');
+      if (trainControlsRow) trainControlsRow.classList.add('hidden');
+      document.body.classList.toggle('school-adventure', schoolInterior.isAdventureActive());
+
+      // 校内コンパスガイド（部屋切替 or 回答席ガイド）
+      const cInfo = schoolInterior.getCompassInfo(player.basePos.x, player.basePos.z);
+      if (cInfo) {
+        const dx = cInfo.x - player.basePos.x;
+        const dz = cInfo.z - player.basePos.z;
+        const dist = Math.round(Math.hypot(dx, dz));
+        compassTarget.textContent = cInfo.icon + ' ' + cInfo.name + 'まで ' + dist + 'm';
+        const len = Math.hypot(dx, dz);
+        if (len > 0.2) {
+          const toT = new THREE.Vector3(dx / len, 0, dz / len);
+          const camRight = new THREE.Vector3().crossVectors(player.camForward, player.up).normalize();
+          const ang = THREE.MathUtils.radToDeg(Math.atan2(toT.dot(camRight), toT.dot(player.camForward)));
+          compassArrow.style.transform = 'rotate(' + ang.toFixed(1) + 'deg)';
+        }
+      }
+
+      nearestSpotCache = schoolInterior.findNearestSpot(
+        player.basePos.x,
+        player.basePos.z,
+        player.camForward.x,
+        player.camForward.z
+      );
+      if (nearestSpotCache) {
+        btnSpotAction.className = 'btn-spot theme-' + (nearestSpotCache.theme || 'school');
+        spotActionText.textContent = nearestSpotCache.buttonText + keySuffix;
+      } else {
+        btnSpotAction.classList.add('hidden');
+      }
       return;
     }
 
@@ -1591,6 +2088,30 @@
           .addScaledVector(player.camForward, 6.5)
           .addScaledVector(player.up, 1.0);
       }
+    } else if (player.worldMode === 'school-interior') {
+      // けんちゃん小学校 校内専用カメラ（1人称はさんすう学校と同じ目線、3人称は壁・天井クランプ付き！）
+      if (mode === 'first') {
+        desiredPos.set(pPos.x, Math.min(pPos.y + 1.12, 2.82), pPos.z);
+        const lookDir = player.camForward.clone().multiplyScalar(Math.cos(player.camPitch))
+          .addScaledVector(player.up, Math.sin(player.camPitch)).normalize();
+        desiredTarget.copy(desiredPos).addScaledVector(lookDir, 8);
+      } else if (mode === 'space') {
+        const dist = 3.8;
+        const rawPos = pPos.clone()
+          .addScaledVector(player.camForward, -dist)
+          .add(new THREE.Vector3(0, 2.35, 0));
+        desiredPos.copy(schoolInterior.clampCameraPos(pPos.x, pPos.y + 1.15, pPos.z, rawPos.x, rawPos.y, rawPos.z));
+        desiredTarget.copy(pPos).add(new THREE.Vector3(0, 0.95, 0)).addScaledVector(player.camForward, 1.4);
+      } else {
+        const dist = 2.6;
+        const pitch = THREE.MathUtils.clamp(player.camPitch, 0.04, 0.42);
+        const rawPos = pPos.clone()
+          .addScaledVector(player.camForward, -Math.cos(pitch) * dist)
+          .add(new THREE.Vector3(0, Math.sin(pitch) * dist + 1.38, 0));
+        desiredPos.copy(schoolInterior.clampCameraPos(pPos.x, pPos.y + 1.1, pPos.z, rawPos.x, rawPos.y, rawPos.z));
+        desiredTarget.copy(pPos).add(new THREE.Vector3(0, 1.05, 0)).addScaledVector(player.camForward, 1.8);
+      }
+      desiredUp.set(0, 1, 0);
     } else if (player.worldMode === 'secret-base') {
       // 秘密基地内部専用カメラ（ドームの壁を突き抜けないよう安全クランプ）
       if (mode === 'first') {
@@ -1693,10 +2214,12 @@
       return;
     }
 
-    // ワールド＆秘密基地＆おつかい光柱のアニメーション更新
+    // ワールド＆秘密基地＆小学校校内＆おつかい光柱のアニメーション更新
     questMgr.update(dt, elapsed);
     if (player.worldMode === 'secret-base') {
       secretBase.update(dt, elapsed);
+    } else if (player.worldMode === 'school-interior') {
+      schoolInterior.update(dt, elapsed, player, camera);
     } else {
       clouds.update(dt);
       sobuLine.update(dt, elapsed, gameStarted ? player.up : null);
@@ -1728,16 +2251,16 @@
       if (keys['KeyS'] || keys['ArrowDown']) mz -= 1;
 
       const isDash = dashToggle || !!(keys['ShiftLeft'] || keys['ShiftRight']);
-      player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key, secretBase);
+      player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key, secretBase, schoolInterior);
       player.checkHighwayPedestrianBounce(dt, highway);
-      pet.update(dt, elapsed, player, elevRide);
+      pet.update(dt, elapsed, player, elevRide, schoolInterior);
       updateHUD();
     } else if (gameStarted && player.worldMode === 'planet' && player.ridingTrain) {
       // モーダル中は電車だけ位置同期
-      player.update(dt, { moveX: 0, moveZ: 0, dash: false }, CAMERA_MODES[camModeIdx].key, secretBase);
-      pet.update(dt, elapsed, player, elevRide);
+      player.update(dt, { moveX: 0, moveZ: 0, dash: false }, CAMERA_MODES[camModeIdx].key, secretBase, schoolInterior);
+      pet.update(dt, elapsed, player, elevRide, schoolInterior);
     } else {
-      pet.update(dt, elapsed, player, elevRide);
+      pet.update(dt, elapsed, player, elevRide, schoolInterior);
     }
 
     if (announceTimer > 0) {

@@ -123,11 +123,30 @@
     parapet.position.set(0, 5.75, -3.5);
     g.add(parapet);
 
-    // 玄関ポーチ（中央飛び出し）
+    // 玄関ポーチ（中央飛び出し＋入れるガラス引き戸）
     const porch = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.6, 1.4), creamMat);
     porch.position.set(0, 1.2, -1.0);
     porch.castShadow = true;
     g.add(porch);
+
+    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2c, roughness: 0.65 });
+    const doorGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xa5d8ff,
+      emissive: 0xffe066,
+      emissiveIntensity: 0.35,
+      roughness: 0.2,
+      metalness: 0.1
+    });
+    reg.registerNightEmissive(doorGlassMat, 0xffe066, 0.9);
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.05, 0.14), doorFrameMat);
+    doorFrame.position.set(0, 1.0, -0.32);
+    g.add(doorFrame);
+    const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.85, 0.16), doorGlassMat);
+    doorGlass.position.set(0, 1.0, -0.31);
+    g.add(doorGlass);
+    const doorDivider = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.18), doorFrameMat);
+    doorDivider.position.set(0, 1.0, -0.3);
+    g.add(doorDivider);
 
     const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 1.7), blueTrimMat);
     porchRoof.position.set(0, 2.6, -1.0);
@@ -222,7 +241,8 @@
       g.add(sakura);
     });
 
-    // 校門の前にミニゲーム入口の光るマーカーを設置
+    // 玄関ポーチ前＆校門前に「校内へ入る」光るマーカーを設置
+    g.add(createActionRing(0x38d9a9, 0, 0.9));
     g.add(createActionRing(0xffd43b, 0, 10.6));
 
     const basis = KenSphere.placeOnSphere(g, dir, 0, yaw || 0);
@@ -234,18 +254,33 @@
     reg.reserveSpot(dir, 12.2);
     reg.addLandmark('school', 'けんちゃん小学校', '🏫', dir, 16);
 
-    // 校門＆校庭周辺で小学校ミニゲームを遊べるように登録
-    const schoolEntryDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 7.5).normalize();
+    // 玄関ポーチ＆校庭・校門から「けんちゃん小学校の校内」へ入れるように登録！
+    const schoolPorchDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 2.2).normalize();
+    const schoolGateDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 8.2).normalize();
     reg.addInteractable({
-      id: 'mg-school',
-      type: 'minigame',
-      gameId: 'school',
+      id: 'enter-school-porch',
+      type: 'enter-school',
       label: 'けんちゃん小学校',
-      buttonText: '🏫 さんすうチャレンジであそぶ！',
+      buttonText: '🏫 けんちゃん小学校に はいる！',
       theme: 'school',
-      dir: schoolEntryDir,
-      radius: 9.5
+      dir: schoolPorchDir,
+      radius: 6.2
     });
+    reg.addInteractable({
+      id: 'enter-school-gate',
+      type: 'enter-school',
+      label: 'けんちゃん小学校',
+      buttonText: '🏫 けんちゃん小学校に はいる！',
+      theme: 'school',
+      dir: schoolGateDir,
+      radius: 6.5
+    });
+
+    const schoolExitDir = dir.clone().multiplyScalar(R).addScaledVector(basis.forward, 10.6).normalize();
+    return {
+      exitDir: schoolExitDir,
+      forward: basis.forward.clone()
+    };
   }
 
   /**
@@ -1330,7 +1365,7 @@
     reg.reserveSpot(KenSphere.latLonToDir(9, 0), 6.2);
 
     // 1. 主要ランドマークを厳選したベストロケーションに配置（駅や通りに向かって正面を向ける）
-    buildSchool(group, 25, 176, 0.08);
+    const schoolInfo = buildSchool(group, 25, 176, 0.08);
     buildKenchanHouse(group, 16, 344, -0.45);
     buildConbini(group, 'conbini-1', 'コンビニ けんマート', 14, 17, 0.55);
     buildConbini(group, 'conbini-2', 'けんマート みなみ店', -21, 198, Math.PI + 0.35);
@@ -1497,6 +1532,7 @@
         north: elevatorNorth,
         south: elevatorSouth
       },
+      school: schoolInfo,
       stats: { buildings: bldCount, houses: housePlaced, trees: treePlaced, lamps: lampPlaced }
     };
   }

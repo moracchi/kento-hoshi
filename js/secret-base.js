@@ -39,42 +39,43 @@
     ctx.fillText('🏆 けんと星 ひみつきち ボード', w / 2, 54);
 
     const clearedCount = stats ? stats.clearedCount : 0;
-    const totalCount = stats ? stats.total : 8;
+    const totalCount = stats ? stats.total : 9;
     const coinCount = stats ? (stats.coins || 0) : 0;
     ctx.fillStyle = '#74c0fc';
     ctx.font = '900 22px "M PLUS Rounded 1c", sans-serif';
     ctx.fillText('⭐ ' + clearedCount + '/' + totalCount + '   🪙 ほしコイン：' + coinCount + 'まい', w / 2, 92);
 
     const rows = [
-      { id: 'school', label: '🏫 小学校', unit: 'てん' },
-      { id: 'famires', label: '🍔 ファミレス', unit: 'てん' },
-      { id: 'house', label: '🏠 けんちゃん家', unit: 'てん' },
-      { id: 'conbini', label: '🏪 コンビニ', unit: 'てん' },
-      { id: 'core', label: '✨ ひみつきち', unit: 'てん' },
-      { id: 'train', label: '🚃 総武線ていしゃ', unit: 'てん' },
-      { id: 'park', label: '🫧 公園ジャンプ', unit: 'てん' },
-      { id: 'highway', label: '🛣️ 高速ドライブ', unit: 'てん' }
+      { id: 'school',   label: '🧮 スピードさんすう', unit: 'てん' },
+      { id: 'school3d', label: '🏫 3Dさんすう学校',   unit: 'てん' },
+      { id: 'famires',  label: '🍔 ファミレス',       unit: 'てん' },
+      { id: 'house',    label: '🏠 けんちゃん家',     unit: 'てん' },
+      { id: 'conbini',  label: '🏪 コンビニ',         unit: 'てん' },
+      { id: 'core',     label: '✨ ひみつきち',       unit: 'てん' },
+      { id: 'train',    label: '🚃 総武線ていしゃ',   unit: 'てん' },
+      { id: 'park',     label: '🫧 公園ジャンプ',     unit: 'てん' },
+      { id: 'highway',  label: '🛣️ 高速ドライブ',     unit: 'てん' }
     ];
 
-    // 2列×4行で8種のミニゲーム成績をきれいに一覧表示
+    // 3列×3行で全9種のミニゲーム成績をきれいに一覧表示
     rows.forEach((r, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const bx = 24 + col * 300;
-      const by = 118 + row * 64;
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      const bx = 20 + col * 204;
+      const by = 118 + row * 86;
       const rec = stats && stats.games && stats.games[r.id] ? stats.games[r.id] : { best: 0, cleared: false };
 
       ctx.fillStyle = rec.cleared ? 'rgba(56, 217, 169, 0.24)' : 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(bx, by, 288, 52);
+      ctx.fillRect(bx, by, 194, 74);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 18px "M PLUS Rounded 1c", sans-serif';
-      ctx.fillText((rec.cleared ? '⭐ ' : '☆ ') + r.label, bx + 10, by + 23);
+      ctx.font = '800 15px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillText((rec.cleared ? '⭐ ' : '☆ ') + r.label, bx + 8, by + 28);
 
       ctx.fillStyle = rec.cleared ? '#ffd43b' : '#94a3b8';
-      ctx.font = '800 15px "M PLUS Rounded 1c", sans-serif';
-      ctx.fillText('ベスト：' + rec.best + r.unit, bx + 14, by + 44);
+      ctx.font = '800 14px "M PLUS Rounded 1c", sans-serif';
+      ctx.fillText('ベスト：' + rec.best + r.unit, bx + 12, by + 56);
     });
   }
 

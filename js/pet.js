@@ -10,9 +10,11 @@
   const R = KenSphere.PLANET_RADIUS;
 
   const PET_LIST = [
-    { id: 'dog',  icon: '🐶', name: 'ぽち（しば犬）',   desc: 'しっぽをブンブン振って後ろをトコトコついてくるよ！' },
-    { id: 'robo', icon: '🤖', name: 'けんとミニロボ',   desc: 'プロペラでふわふわ浮かびながら一緒に探検するよ！' },
-    { id: 'none', icon: '💤', name: 'おやすみ中',       desc: 'ペットをおうちでお留守番させるよ' }
+    { id: 'dog',    icon: '🐶', name: 'ぽち（しば犬）',      desc: 'しっぽをブンブン振って後ろをトコトコついてくるよ！' },
+    { id: 'robo',   icon: '🤖', name: 'けんとミニロボ',      desc: 'プロペラでふわふわ浮かびながら一緒に探検するよ！' },
+    { id: 'cat',    icon: '🐱', name: 'たま（ちゃトラねこ）', desc: 'メダルショップ解放！ニャ〜ンと可愛くついてくるよ！', shopOnly: true },
+    { id: 'dragon', icon: '🐉', name: 'プチドラゴン',        desc: 'メダルショップ解放！ツバサで空を飛んでついてくるよ！', shopOnly: true },
+    { id: 'none',   icon: '💤', name: 'おやすみ中',          desc: 'ペットをおうちでお留守番させるよ' }
   ];
 
   /** かわいい柴犬ワンちゃん「ぽち」の3Dモデル */
@@ -142,6 +144,128 @@
     return { group: g, propGroup, hoverRing };
   }
 
+  /** メダルショップ限定：かわいい茶トラねこ「たま」の3Dモデル */
+  function createCatMesh() {
+    const g = new THREE.Group();
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xf2a541, roughness: 0.72 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xfff8eb, roughness: 0.8 });
+    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff8fab, roughness: 0.6 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25 });
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0x38d9a9, roughness: 0.45 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.32, 0.72), furMat);
+    body.position.set(0, 0.36, 0);
+    body.castShadow = true;
+    g.add(body);
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.56), whiteMat);
+    belly.position.set(0, 0.24, 0.04);
+    g.add(belly);
+    [-0.14, 0.06].forEach((sz) => {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.09), stripeMat);
+      st.position.set(0, 0.52, sz);
+      g.add(st);
+    });
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.04, 8, 14), collarMat);
+    collar.position.set(0, 0.48, 0.32);
+    collar.rotation.x = 0.55;
+    g.add(collar);
+
+    const head = new THREE.Group();
+    head.position.set(0, 0.62, 0.42);
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.34), furMat));
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.08), whiteMat);
+    muzzle.position.set(0, -0.05, 0.18);
+    head.add(muzzle);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), pinkMat);
+    nose.position.set(0, -0.01, 0.21);
+    head.add(nose);
+    [-0.1, 0.1].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), darkMat);
+      eye.position.set(ex, 0.04, 0.17);
+      head.add(eye);
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 4), furMat);
+      ear.position.set(ex * 1.3, 0.22, 0.02);
+      head.add(ear);
+      const inEar = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 4), pinkMat);
+      inEar.position.set(ex * 1.3, 0.21, 0.045);
+      head.add(inEar);
+    });
+    g.add(head);
+
+    const legs = [];
+    [[-0.12, 0.22], [0.12, 0.22], [-0.12, -0.22], [0.12, -0.22]].forEach(([lx, lz]) => {
+      const piv = new THREE.Group();
+      piv.position.set(lx, 0.22, lz);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.22, 8), furMat);
+      leg.position.y = -0.11;
+      piv.add(leg);
+      g.add(piv);
+      legs.push(piv);
+    });
+
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, 0.44, -0.35);
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.42, 8), furMat);
+    tail.position.set(0, 0.18, -0.08);
+    tail.rotation.x = -0.45;
+    tailPivot.add(tail);
+    g.add(tailPivot);
+
+    return { group: g, legs, tailPivot };
+  }
+
+  /** メダルショップ限定：空飛ぶ「プチドラゴン」の3Dモデル */
+  function createDragonMesh() {
+    const g = new THREE.Group();
+    const scaleMat = new THREE.MeshStandardMaterial({ color: 0x20c997, roughness: 0.4 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xffe066, roughness: 0.5 });
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0x63e6be, emissive: 0x12b886, emissiveIntensity: 0.3, side: THREE.DoubleSide });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, metalness: 0.35, roughness: 0.3 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), scaleMat);
+    body.scale.set(0.95, 0.9, 1.35);
+    body.position.set(0, 0.86, 0);
+    g.add(body);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), bellyMat);
+    belly.position.set(0, 0.78, 0.1);
+    g.add(belly);
+
+    const head = new THREE.Group();
+    head.position.set(0, 1.08, 0.42);
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.38), scaleMat));
+    [-0.1, 0.1].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat);
+      eye.position.set(ex, 0.04, 0.19);
+      head.add(eye);
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.18, 6), hornMat);
+      horn.position.set(ex * 1.1, 0.21, -0.04);
+      horn.rotation.x = -0.35;
+      head.add(horn);
+    });
+    g.add(head);
+
+    const wingL = new THREE.Group();
+    wingL.position.set(-0.24, 0.96, 0.04);
+    const wlMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.34), wingMat);
+    wlMesh.position.set(-0.26, 0, -0.04);
+    wingL.add(wlMesh);
+    const wingR = new THREE.Group();
+    wingR.position.set(0.24, 0.96, 0.04);
+    const wrMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.34), wingMat);
+    wrMesh.position.set(0.26, 0, -0.04);
+    wingR.add(wrMesh);
+    g.add(wingL, wingR);
+
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.56, 8), scaleMat);
+    tail.rotation.x = -Math.PI * 0.45;
+    tail.position.set(0, 0.84, -0.56);
+    g.add(tail);
+
+    return { group: g, wingL, wingR };
+  }
+
   /** なでなでした時に頭にふわっと浮かぶピンクのハート演出 */
   function createHeartFx() {
     const g = new THREE.Group();
@@ -168,8 +292,10 @@
       this.root = new THREE.Group();
       this.dog = createDogMesh();
       this.robo = createRoboMesh();
+      this.cat = createCatMesh();
+      this.dragon = createDragonMesh();
       this.heart = createHeartFx();
-      this.root.add(this.dog.group, this.robo.group, this.heart);
+      this.root.add(this.dog.group, this.robo.group, this.cat.group, this.dragon.group, this.heart);
       scene.add(this.root);
 
       this.type = this._loadType();
@@ -186,7 +312,7 @@
     _loadType() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved === 'dog' || saved === 'robo' || saved === 'none') return saved;
+        if (saved === 'dog' || saved === 'robo' || saved === 'cat' || saved === 'dragon' || saved === 'none') return saved;
       } catch (_) {}
       return 'dog';
     }
@@ -196,27 +322,46 @@
       try { localStorage.setItem(STORAGE_KEY, this.type); } catch (_) {}
       this.dog.group.visible = (this.type === 'dog');
       this.robo.group.visible = (this.type === 'robo');
+      this.cat.group.visible = (this.type === 'cat');
+      this.dragon.group.visible = (this.type === 'dragon');
       this.root.visible = (this.type !== 'none');
     }
 
     /** なでなですると大喜びしてジャンプ＆くるっと一回転＆ハート！ */
-    pat() {
+    pat(isTreat) {
       if (this.type === 'none') return null;
-      this.happyTimer = 1.4;
+      this.happyTimer = isTreat ? 2.6 : 1.4;
       if (this.type === 'dog') {
         KenAudio.playDogBark();
-        return '🐶 ぽち「ワンッ！ワンッ！」うれしそうにしっぽを振ってるよ！';
+        return isTreat
+          ? '🍖 ぽち「ワンワンッ！！」特製おやつを食べて大喜びしてるよ！'
+          : '🐶 ぽち「ワンッ！ワンッ！」うれしそうにしっぽを振ってるよ！';
+      }
+      if (this.type === 'cat') {
+        KenAudio.playCatMeow();
+        return isTreat
+          ? '🐟 たま「ニャ〜〜ン♪」特製おやつにゴロゴロ大よろこび！'
+          : '🐱 たま「ニャ〜ン♪」しっぽを立ててスリスリしてるよ！';
+      }
+      if (this.type === 'dragon') {
+        KenAudio.playDragonChirp();
+        return isTreat
+          ? '🔥 プチドラゴン「ギャオ〜♪」特製おやつで空中でクルクル宙返り！'
+          : '🐉 プチドラゴン「キュルル♪」ツバサをパタパタ喜んでるよ！';
       }
       KenAudio.playRoboBeep();
-      return '🤖 ミニロボ「ピポパ♪」キラキラ喜んでクルッと回ったよ！';
+      return isTreat
+        ? '⚡ ミニロボ「ピピピポパ♪」特製エネルギーおやつでフルパワー！'
+        : '🤖 ミニロボ「ピポパ♪」キラキラ喜んでクルッと回ったよ！';
     }
 
     /** 毎フレーム追従＆アニメーション更新 */
-    update(dt, elapsed, player, elevRide) {
+    update(dt, elapsed, player, elevRide, schoolInterior) {
       if (this.type === 'none') {
         this.root.visible = false;
         return;
       }
+      this.root.scale.setScalar(player.worldMode === 'school-interior' ? 0.7 : 1.0);
 
       // 1. 3D地中エレベーター乗車中：キャビン内のけんちゃんの隣にちょこんと乗る！
       if (elevRide && elevRide.active) {
@@ -252,7 +397,7 @@
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(car.quaternion);
         const up = new THREE.Vector3(0, 1, 0).applyQuaternion(car.quaternion);
         const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(car.quaternion);
-        if (this.type === 'dog') {
+        if (this.type === 'dog' || this.type === 'cat') {
           this.root.position.copy(car.position)
             .addScaledVector(up, 0.72)
             .addScaledVector(right, 0.52)
@@ -268,25 +413,43 @@
         return;
       }
 
-      // 4. 秘密基地内フラット床追従
-      if (player.worldMode === 'secret-base') {
-        const targetX = player.basePos.x - player.facing.x * 1.6 + 0.5;
-        const targetZ = player.basePos.z - player.facing.z * 1.6 + 0.4;
+      // 4. 秘密基地・小学校校内フラット床追従
+      if (player.worldMode === 'secret-base' || player.worldMode === 'school-interior') {
+        const followDist = player.worldMode === 'school-interior' ? 1.15 : 1.6;
+        const sideOff = player.worldMode === 'school-interior' ? 0.35 : 0.5;
+        let targetX = player.basePos.x - player.facing.x * followDist + sideOff;
+        let targetZ = player.basePos.z - player.facing.z * followDist + (player.worldMode === 'school-interior' ? 0.15 : 0.4);
+        if (player.worldMode === 'school-interior' && schoolInterior && !schoolInterior.isWalkable(targetX, targetZ)) {
+          targetX = player.basePos.x - player.facing.x * 0.7;
+          targetZ = player.basePos.z - player.facing.z * 0.7;
+          if (!schoolInterior.isWalkable(targetX, targetZ)) {
+            targetX = player.basePos.x;
+            targetZ = player.basePos.z;
+          }
+        }
         const dx = targetX - this.basePos.x;
         const dz = targetZ - this.basePos.z;
         const dist = Math.hypot(dx, dz);
         let moving = false;
-        if (dist > 7.5) {
+        if (dist > 7.5 || (player.worldMode === 'school-interior' && schoolInterior && !schoolInterior.isWalkable(this.basePos.x, this.basePos.z))) {
           this.basePos.set(targetX, player.basePos.y, targetZ);
         } else if (dist > 0.35) {
           const step = Math.min(dist, dt * 6.8);
-          this.basePos.x += (dx / dist) * step;
-          this.basePos.z += (dz / dist) * step;
+          const nx = this.basePos.x + (dx / dist) * step;
+          const nz = this.basePos.z + (dz / dist) * step;
+          if (player.worldMode === 'school-interior' && schoolInterior) {
+            const fixed = schoolInterior.resolvePos(this.basePos.x, this.basePos.z, nx, nz, 0);
+            this.basePos.x = fixed.x;
+            this.basePos.z = fixed.z;
+          } else {
+            this.basePos.x = nx;
+            this.basePos.z = nz;
+          }
           this.facing.set(dx / dist, 0, dz / dist);
           moving = true;
         }
         this.basePos.y = player.basePos.y;
-        const happyY = this.happyTimer > 0 ? Math.abs(Math.sin(this.happyTimer * 9)) * 0.55 : 0;
+        const happyY = this.happyTimer > 0 ? Math.abs(Math.sin(this.happyTimer * 9)) * 0.45 : 0;
         this.root.position.set(this.basePos.x, this.basePos.y + happyY, this.basePos.z);
         const xAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), this.facing).normalize();
         const mat = new THREE.Matrix4().makeBasis(xAxis, new THREE.Vector3(0, 1, 0), this.facing);
@@ -358,6 +521,21 @@
         this.dog.legs[3].rotation.x = legSwing;
         this.dog.tailPivot.rotation.z = Math.sin(elapsed * (this.happyTimer > 0 ? 22 : 11)) * 0.55;
         this.dog.group.rotation.y = this.happyTimer > 0 ? (1.4 - this.happyTimer) * Math.PI * 2.5 : 0;
+      } else if (this.type === 'cat') {
+        this.walkPhase += dt * (moving ? 15 : 3);
+        const legSwing = moving ? Math.sin(this.walkPhase) * 0.65 : 0;
+        this.cat.legs[0].rotation.x = legSwing;
+        this.cat.legs[1].rotation.x = -legSwing;
+        this.cat.legs[2].rotation.x = -legSwing;
+        this.cat.legs[3].rotation.x = legSwing;
+        this.cat.tailPivot.rotation.z = Math.sin(elapsed * (this.happyTimer > 0 ? 20 : 8)) * 0.48;
+        this.cat.group.rotation.y = this.happyTimer > 0 ? (1.4 - this.happyTimer) * Math.PI * 2.5 : 0;
+      } else if (this.type === 'dragon') {
+        const flap = Math.sin(elapsed * (this.happyTimer > 0 ? 24 : 13)) * 0.68;
+        this.dragon.wingL.rotation.z = flap;
+        this.dragon.wingR.rotation.z = -flap;
+        this.dragon.group.position.y = Math.sin(elapsed * 4.5) * 0.14;
+        this.dragon.group.rotation.y = this.happyTimer > 0 ? (1.4 - this.happyTimer) * Math.PI * 3 : 0;
       } else if (this.type === 'robo') {
         this.robo.propGroup.rotation.y = elapsed * 16;
         this.robo.group.position.y = Math.sin(elapsed * 4.2) * 0.12;

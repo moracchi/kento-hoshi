@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -32,8 +32,8 @@
       <div class="title-chips">
         <span class="chip chip-yellow">🎒 おつかい＆きせかえ</span>
         <span class="chip chip-blue">🚗 高速IC＆マイカー爆走</span>
-        <span class="chip chip-pink">🎮 全8種ミニゲーム</span>
-        <span class="chip chip-purple">🛗 地中貫通ひみつきち</span>
+        <span class="chip chip-pink">🎮 全9種ミニゲーム</span>
+        <span class="chip chip-purple">🏫 校内3D探検＆ひみつきち</span>
       </div>
       <button id="btnStart" class="btn-start">
         <span>🚶 ほしへ しゅっぱつ！</span>
@@ -90,9 +90,12 @@
       </button>
       <button id="btnMap" class="hud-btn btn-star-chip" title="スポット＆スターてちょう">
         <span>⭐</span>
-        <span id="starCountLabel">0/8</span>
-        <span class="coin-sep">🪙</span>
+        <span id="starCountLabel">0/9</span>
+      </button>
+      <button id="btnShop" class="hud-btn btn-coin-chip" title="🪙 メダルショップ＆ガチャをひらく">
+        <span>🪙</span>
         <span id="coinCountLabel">0</span>
+        <span class="btn-label">ショップ</span>
       </button>
       <button id="btnTime" class="hud-btn" title="時間（ひる・ゆう・よる）をきりかえ [T]">
         <span id="timeIcon">☀️</span>
@@ -184,8 +187,10 @@
           <ul class="spot-list">
             <li><strong>🎒 おつかいクエスト＆きせかえ</strong>：光の柱をめぐっておつかいを達成すると、王冠・運転士・コックなどの<strong>3Dきせかえ</strong>と<strong>便利アイテム</strong>がもらえるよ！</li>
             <li><strong>🚗 高速道路IC＆マイカー</strong>：みなみIC・きたICからオープンカーで防音ガラス高速道路を爆走できるよ！</li>
-            <li><strong>🎮 全8種のミニゲーム</strong>：小学校・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
+            <li><strong>🏫 けんちゃん小学校（校内3D探検！）</strong>：校舎の中へ入ると、2ねん1くみ・スマイルルーム・プレイルーム・すずのま・Aそうこ・こうちょうしつ・すいそうのみち・しょくいんしつ等<strong>全11エリア</strong>を探検！ボウリング・ガチャ・ふうせん・逃げるねこ等のしかけで<strong>「3Dさんすう学校 大ぼうけん！」</strong>を遊べるよ！</li>
+            <li><strong>🎮 全9種のミニゲーム</strong>：小学校（黒板＆校内3D）・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
             <li><strong>🛗 ほしエレベーター</strong>：地層や鉱石を眺めながら星の中心ひみつきちやうらがわへ行けるよ</li>
+            <li><strong>🪙 メダルショップ＆ガチャ</strong>：街やミニゲーム・学校でためた<strong>ほしコイン（メダル）</strong>を右上の🪙ボタンで使おう！ガチャ図鑑・限定きせかえ＆ペット（ねこ・ドラゴン）・レインボーマイカー・キラキラ足あと・5連花火・校内虹カードがゲットできるよ！</li>
             <li><strong>🎆 街のギミック</strong>：ぽよん大ジャンプ台・打ち上げ花火・ほしコイン・スピードUP自販機を探してみてね</li>
           </ul>
         </div>
@@ -352,6 +357,29 @@
     </div>
   </div>
 
+  <!-- 🪙 メダルショップ＆ガチャ モーダル -->
+  <div id="shopModal" class="modal-backdrop hidden">
+    <div class="modal-card shop-card">
+      <div class="modal-head">
+        <div class="shop-head-left">
+          <h2>🪙 メダルショップ＆ガチャ</h2>
+          <div id="shopBalanceBadge" class="shop-balance-pill">🪙 もっているメダル：0まい</div>
+        </div>
+        <button id="btnCloseShop" class="btn-close-modal" aria-label="とじる">✕</button>
+      </div>
+      <div class="shop-tabs">
+        <button class="s-tab active" data-stab="gacha">🎰 ガチャ</button>
+        <button class="s-tab" data-stab="wear">👕 キャラ</button>
+        <button class="s-tab" data-stab="custom">🚗 カスタム</button>
+        <button class="s-tab" data-stab="use">🎉 つかう</button>
+      </div>
+      <div id="shopTabGacha" class="s-tab-pane"></div>
+      <div id="shopTabWear" class="s-tab-pane hidden"></div>
+      <div id="shopTabCustom" class="s-tab-pane hidden"></div>
+      <div id="shopTabUse" class="s-tab-pane hidden"></div>
+    </div>
+  </div>
+
   <!-- 🗺️ スポット＆スター手帳モーダル -->
   <div id="mapModal" class="modal-backdrop hidden">
     <div class="modal-card map-card">
@@ -359,12 +387,140 @@
         <h2>⭐ けんと星 スポットてちょう</h2>
         <button id="btnCloseMap" class="btn-close-modal" aria-label="とじる">✕</button>
       </div>
-      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 8</div>
+      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 9</div>
       <div id="mapWarpHint" class="map-warp-hint hidden">📡 どこでもワープ装置 ON！ 下のばしょをタップで一発ワープできるよ！</div>
       <div class="map-section-title">🎮 ミニゲームきろく</div>
       <div id="mapGamesList" class="map-games-list"></div>
       <div class="map-section-title" id="mapSpotsTitle">📍 ばしょ案内（タップでコンパス設定）</div>
       <div id="mapSpotsList" class="map-spots-list"></div>
+    </div>
+  </div>
+
+  <!-- 🏫 けんちゃん小学校 3D校内オーバーレイ＆「3Dさんすう学校 大ぼうけん！」UI -->
+  <div id="schoolLayer" class="sch-layer hidden">
+    <div id="schoolFlash" class="sch-flash"></div>
+    <div id="schoolBigText" class="sch-big"></div>
+    <div id="schoolBroadcast" class="sch-broadcast hidden"></div>
+    <div id="schoolToast" class="sch-toast hidden"></div>
+
+    <!-- フリー探検中トップバー（どこからでも3D大ぼうけん開始＆外へ出る） -->
+    <div id="schoolTopBar" class="sch-topbar hidden">
+      <button id="schBtnOpenCourse" class="sch-pill-btn sch-pill-start">✏️ 3Dさんすう大ぼうけん！</button>
+      <button id="schBtnQuickExit" class="sch-pill-btn sch-pill-exit">🚪 そとへ でる</button>
+    </div>
+
+    <!-- 3Dさんすう大ぼうけん中：黒板クイズHUD -->
+    <div id="schoolAdventureHud" class="sch-adv-hud hidden">
+      <div class="sch-qboard">
+        <div class="sch-qtop">
+          <span id="schQNo" class="sch-qno">だい1もん</span>
+          <span id="schQDots" class="sch-qdots">☆☆☆</span>
+          <span id="schTime" class="sch-time">⏱ 0:00</span>
+        </div>
+        <div id="schQExp" class="sch-qexp">44 × 6 = ？</div>
+        <div id="schQSlots" class="sch-qslots">こたえは 3けた <i></i><i></i><i></i></div>
+        <div class="sch-prog">
+          <span>🏫</span>
+          <div class="sch-prog-track"><i id="schProgDot"></i></div>
+          <span>🎤</span>
+        </div>
+      </div>
+      <div class="sch-adv-tools">
+        <button id="schBtnVoiceHud" class="sch-mini-btn" title="よみあげ ON/OFF">🗣️</button>
+        <button id="schBtnStopAdv" class="sch-mini-btn sch-mini-stop" title="じゆうたんけんにもどる">やめる</button>
+      </div>
+    </div>
+
+    <!-- てもちカード（5まいスロット＋すてるボタン） -->
+    <div id="schoolHandDock" class="sch-hand-dock hidden">
+      <button id="schBtnDrop" class="sch-drop-btn hidden">🗑️ すてる</button>
+      <div class="sch-hand-tray">
+        <span class="sch-hand-lbl">てもち</span>
+        <div class="sch-slot" data-i="0"></div>
+        <div class="sch-slot" data-i="1"></div>
+        <div class="sch-slot" data-i="2"></div>
+        <div class="sch-slot" data-i="3"></div>
+        <div class="sch-slot" data-i="4"></div>
+      </div>
+    </div>
+
+    <!-- 先生ヒントダイアログ -->
+    <div id="schoolDialog" class="sch-dialog hidden">
+      <div class="sch-dlg-box">
+        <div id="schDlgName" class="sch-dlg-name">👩‍🏫 2ねん1くみの せんせい</div>
+        <div id="schDlgText" class="sch-dlg-text"></div>
+        <div class="sch-dlg-next">▼ タップで つぎへ</div>
+      </div>
+    </div>
+
+    <!-- コース選択モーダル（黒板スタイル） -->
+    <div id="schoolCourseModal" class="sch-modal hidden">
+      <div class="sch-board">
+        <button id="schBtnCloseCourse" class="sch-close" aria-label="とじる">✕</button>
+        <h2>✏️ 3Dさんすう学校 大ぼうけん！</h2>
+        <p class="sch-desc">ほうそうの もんだいに あわせて、全11エリアの しかけ（ふうせん・ボウリング・ルーレット・ガチャ・すず・コピーき・逃げるねこ等）から すうじカードを あつめて、ろうかの つきあたりの <strong>🎤 かいとうせき</strong> で こたえよう！</p>
+        <div class="sch-course-list">
+          <button class="sch-course-btn primary" data-course="quick3">
+            <span class="sc-ic">⚡</span>
+            <span class="sc-tx"><strong>サクッと 3もんコース（おすすめ！）</strong><small>かけざん・るいじょう・かいじょう等 3問で ⭐スター＆🪙+15！</small></span>
+          </button>
+          <button class="sch-course-btn easy" data-course="easy3">
+            <span class="sc-ic">🌟</span>
+            <span class="sc-tx"><strong>かんたん 3もんコース</strong><small>2〜3けたの たしざん・かけざん 3問で ⭐スター＆🪙+15！</small></span>
+          </button>
+          <button class="sch-course-btn full" data-course="full10">
+            <span class="sc-ic">🔥</span>
+            <span class="sc-tx"><strong>ほんばん 10もんコース（さんすう学校フル！）</strong><small>全10問＋ラッキータイム＋しょうじょう！ ⭐スター＆🪙+30！</small></span>
+          </button>
+          <button class="sch-course-btn speed" data-course="speed">
+            <span class="sc-ic">🧮</span>
+            <span class="sc-tx"><strong>スピードさんすうチャレンジ（黒板）</strong><small>30秒タイムアタックの 黒板ミニゲームであそぶ！</small></span>
+          </button>
+        </div>
+        <div class="sch-course-foot">
+          <button id="schBtnVoice" class="sch-sub-btn">🗣️ こえ：オン</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- かいとうせき モーダル -->
+    <div id="schoolAnswerModal" class="sch-modal hidden">
+      <div class="sch-board sch-ans-board">
+        <div id="schAnsNo" class="sch-ans-no">だい1もん</div>
+        <div id="schAnsExp" class="sch-ans-exp">44 × 6 = ？</div>
+        <div id="schAnsSlots" class="sch-ans-slots"></div>
+        <p id="schAnsMsg" class="sch-ans-msg">カードを タップして ならべよう</p>
+        <div id="schAnsHand" class="sch-ans-hand"></div>
+        <div class="sch-ans-btns">
+          <button id="schBtnAnsBack" class="sch-sub-btn">もどる</button>
+          <button id="schBtnSubmit" class="sch-go-btn" disabled>🎤 こたえる！</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 手持ちいっぱい交換モーダル -->
+    <div id="schoolFullModal" class="sch-modal hidden">
+      <div class="sch-board">
+        <h2>🖐️ てが いっぱい！</h2>
+        <p class="sch-desc">どの カードを ゆかに おく？（ゆかに おいても また ひろえるよ！）</p>
+        <div id="schFullHand" class="sch-ans-hand"></div>
+      </div>
+    </div>
+
+    <!-- クリアしょうじょうモーダル -->
+    <div id="schoolCertModal" class="sch-modal hidden">
+      <div class="sch-cert">
+        <div class="sch-cert-head">🏆 しょうじょう 🏆</div>
+        <div class="sch-cert-to">けんちゃん どの</div>
+        <div id="schCertTitle" class="sch-cert-title">👑 さんすう はかせ</div>
+        <div id="schCertCourse" class="sch-cert-course">サクッと 3もんコース クリア！</div>
+        <div id="schCertStats" class="sch-cert-stats"></div>
+        <div id="schCertReward" class="sch-cert-reward">⭐ スター ＆ 🪙 +15 ほしコイン ゲット！</div>
+        <div class="sch-ans-btns">
+          <button id="schBtnCertRoam" class="sch-sub-btn">🏫 校内をたんけん</button>
+          <button id="schBtnCertAgain" class="sch-go-btn">🔄 もういちど！</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -378,16 +534,18 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=10"></script>
-  <script src="js/textures.js?v=10"></script>
-  <script src="js/audio.js?v=10"></script>
-  <script src="js/world-infra.js?v=10"></script>
-  <script src="js/world-buildings.js?v=10"></script>
-  <script src="js/secret-base.js?v=10"></script>
-  <script src="js/minigames.js?v=10"></script>
-  <script src="js/quests.js?v=10"></script>
-  <script src="js/pet.js?v=10"></script>
-  <script src="js/player.js?v=10"></script>
-  <script src="js/main.js?v=10"></script>
+  <script src="js/math-sphere.js?v=12"></script>
+  <script src="js/textures.js?v=12"></script>
+  <script src="js/audio.js?v=12"></script>
+  <script src="js/world-infra.js?v=12"></script>
+  <script src="js/world-buildings.js?v=12"></script>
+  <script src="js/secret-base.js?v=12"></script>
+  <script src="js/school-interior.js?v=12"></script>
+  <script src="js/minigames.js?v=12"></script>
+  <script src="js/shop.js?v=12"></script>
+  <script src="js/quests.js?v=12"></script>
+  <script src="js/pet.js?v=12"></script>
+  <script src="js/player.js?v=12"></script>
+  <script src="js/main.js?v=12"></script>
 </body>
 </html>

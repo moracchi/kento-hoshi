@@ -25,6 +25,16 @@
       duration: 30,
       accent: '#339af0'
     },
+    school3d: {
+      id: 'school3d',
+      title: '🏫 3Dさんすう学校 大ぼうけん！',
+      subtitle: '校内の全11エリアのしかけで数字をあつめて、かいとうせきで答えよう！',
+      goal: 300,
+      unit: 'てん',
+      duration: 0,
+      isExternal3D: true,
+      accent: '#2f9e44'
+    },
     famires: {
       id: 'famires',
       title: '🍔 ファミレス おとどけ大作戦！',
@@ -154,11 +164,39 @@
       } catch (_) {}
     }
 
+    getCoins() {
+      return this.progress.coins || 0;
+    }
+
     addCoins(amount) {
       this.progress.coins = (this.progress.coins || 0) + (amount || 1);
       this._saveProgress();
       if (this.onProgressChange) this.onProgressChange(this.getStats());
       return this.progress.coins;
+    }
+
+    /** ほしコイン（メダル）を消費する（足りなければ false） */
+    spendCoins(amount) {
+      const cost = Math.max(0, Math.floor(amount || 0));
+      if ((this.progress.coins || 0) < cost) return false;
+      this.progress.coins = (this.progress.coins || 0) - cost;
+      this._saveProgress();
+      if (this.onProgressChange) this.onProgressChange(this.getStats());
+      return true;
+    }
+
+    /** 3D校内探索ミニゲームなど外部3Dミニゲームの成績・スター・コインを保存 */
+    recordExternalResult(gameId, score, cleared, bonusCoins) {
+      const rec = this.progress.games[gameId] || { best: 0, cleared: false };
+      if (score > rec.best) rec.best = Math.round(score);
+      if (cleared) rec.cleared = true;
+      this.progress.games[gameId] = rec;
+      if (bonusCoins) {
+        this.progress.coins = (this.progress.coins || 0) + bonusCoins;
+      }
+      this._saveProgress();
+      if (this.onProgressChange) this.onProgressChange(this.getStats());
+      return rec;
     }
 
     getStats() {

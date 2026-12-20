@@ -309,6 +309,10 @@
         return null;
       }
 
+      if (step.targetId === 'school' && player.worldMode === 'school-interior') {
+        return { quest: q, step };
+      }
+
       if (player.worldMode !== 'planet') return null;
       const dir = this._findLandmarkDir(step.targetId);
       if (!dir) return null;
@@ -376,9 +380,9 @@
       if (this.onChange) this.onChange();
     }
 
-    /** きせかえを着替える */
-    equipCostume(costumeId) {
-      if (!this.state.unlockedCostumes.includes(costumeId)) return false;
+    /** きせかえを着替える（ショップ購入済み衣装も対応） */
+    equipCostume(costumeId, allowExternal) {
+      if (!allowExternal && !this.state.unlockedCostumes.includes(costumeId)) return false;
       this.state.equippedCostume = costumeId;
       this._saveState();
       if (this.onChange) this.onChange();

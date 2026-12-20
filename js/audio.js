@@ -253,6 +253,34 @@
       this._playTone(1174.66, 1567.98, 0.1, 'triangle', 0.1, 0.09);
       this._playTone(1567.98, 1046.5, 0.12, 'sine', 0.09, 0.19);
     }
+
+    /** ペット：ちゃトラねこ「たま」の鳴き声 */
+    playCatMeow() {
+      this._playTone(680, 1080, 0.12, 'triangle', 0.11, 0);
+      this._playTone(1080, 620, 0.24, 'triangle', 0.1, 0.12);
+    }
+
+    /** ペット：プチドラゴンの元気な鳴き声 */
+    playDragonChirp() {
+      this._playTone(420, 860, 0.11, 'sawtooth', 0.07, 0);
+      this._playTone(660, 1320, 0.16, 'triangle', 0.11, 0.1);
+      this._playTone(1046.5, 1567.98, 0.2, 'sine', 0.1, 0.22);
+    }
+
+    /** メダルショップ購入チャリーン＆キラキラ音 */
+    playPurchase() {
+      this._playTone(783.99, 783.99, 0.09, 'triangle', 0.12, 0);
+      this._playTone(1046.5, 1046.5, 0.11, 'triangle', 0.12, 0.08);
+      this._playTone(1567.98, 1567.98, 0.26, 'sine', 0.13, 0.17);
+    }
+
+    /** メダルガチャ回転＆開封音 */
+    playGachaRoll() {
+      for (let i = 0; i < 5; i++) {
+        this._playTone(280 + i * 45, 340 + i * 45, 0.06, 'square', 0.06, i * 0.09);
+      }
+      this._playTone(587.33, 1318.51, 0.22, 'triangle', 0.12, 0.5);
+    }
   }
 
   global.KenAudio = new SoundManager();

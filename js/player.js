@@ -247,6 +247,100 @@
     rainbowOrbit.visible = false;
     animGroup.add(rainbowOrbit);
 
+    // ===== メダルショップ限定 3Dきせかえパーツ群 =====
+    // 7. 🎒 がっこう ランドセル＆きいろ帽子 (schoolkid)
+    const schoolCapMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.55 });
+    const schoolHead = new THREE.Group();
+    const sDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.39, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      schoolCapMat
+    );
+    sDome.position.y = 0.03;
+    const sBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 14), schoolCapMat);
+    sBrim.scale.set(0.95, 1, 0.72);
+    sBrim.position.set(0, 0.1, 0.24);
+    sBrim.rotation.x = 0.12;
+    const sBand = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.03, 6, 18), whiteMat);
+    sBand.rotation.x = Math.PI / 2;
+    sBand.position.y = 0.1;
+    schoolHead.add(sDome, sBrim, sBand);
+    schoolHead.visible = false;
+    headGroup.add(schoolHead);
+
+    const randoseru = new THREE.Group();
+    const randoMat = new THREE.MeshStandardMaterial({ color: 0xe03131, roughness: 0.35, metalness: 0.08 });
+    const rBody = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.5, 0.24), randoMat);
+    rBody.position.set(0, 0.96, -0.3);
+    const rFlap = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.05), randoMat);
+    rFlap.position.set(0, 0.95, -0.43);
+    const rClasp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.06), goldMat);
+    rClasp.position.set(0, 0.78, -0.45);
+    const rRefl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.03), stripeMat);
+    rRefl.position.set(0, 0.87, -0.45);
+    randoseru.add(rBody, rFlap, rClasp, rRefl);
+    randoseru.visible = false;
+    animGroup.add(randoseru);
+
+    // 8. 🥷 けんと しのびニンジャ (ninja)
+    const ninjaMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+    const ninjaHead = new THREE.Group();
+    const nHood = new THREE.Mesh(new THREE.SphereGeometry(0.39, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.72), ninjaMat);
+    nHood.position.y = 0.02;
+    const nBand = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.04, 8, 18), new THREE.MeshStandardMaterial({ color: 0xfa5252 }));
+    nBand.rotation.x = Math.PI / 2;
+    nBand.position.y = 0.13;
+    const nPlate = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.06), goldMat);
+    nPlate.position.set(0, 0.14, 0.37);
+    ninjaHead.add(nHood, nBand, nPlate);
+    ninjaHead.visible = false;
+    headGroup.add(ninjaHead);
+
+    const ninjaGear = new THREE.Group();
+    const nScarf = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.065, 8, 16), new THREE.MeshStandardMaterial({ color: 0xfa5252 }));
+    nScarf.rotation.x = Math.PI / 2;
+    nScarf.position.y = 1.18;
+    const nTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0xfa5252 }));
+    nTail.position.set(0.08, 0.96, -0.34);
+    nTail.rotation.x = 0.35;
+    const katana = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.05, 8), ninjaMat);
+    katana.position.set(0, 0.95, -0.32);
+    katana.rotation.z = -0.58;
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 8), goldMat);
+    hilt.position.set(0.27, 1.38, -0.32);
+    hilt.rotation.z = -0.58;
+    ninjaGear.add(nScarf, nTail, katana, hilt);
+    ninjaGear.visible = false;
+    animGroup.add(ninjaGear);
+
+    // 9. 🦖 きょうりゅう きぐるみ (dino)
+    const dinoMat = new THREE.MeshStandardMaterial({ color: 0x2f9e44, roughness: 0.65 });
+    const dinoSpikeMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.45 });
+    const dinoHead = new THREE.Group();
+    const dHood = new THREE.Mesh(new THREE.SphereGeometry(0.41, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), dinoMat);
+    dHood.position.y = 0.04;
+    dinoHead.add(dHood);
+    for (let i = 0; i < 4; i++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.19, 4), dinoSpikeMat);
+      sp.position.set(0, 0.42 - i * 0.07, 0.12 - i * 0.18);
+      sp.rotation.x = -0.35 - i * 0.35;
+      dinoHead.add(sp);
+    }
+    dinoHead.visible = false;
+    headGroup.add(dinoHead);
+
+    const dinoTail = new THREE.Group();
+    dinoTail.position.set(0, 0.65, -0.26);
+    const dTailBody = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.68, 8), dinoMat);
+    dTailBody.rotation.x = -Math.PI * 0.42;
+    dTailBody.position.set(0, -0.05, -0.3);
+    const dTailSp1 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 4), dinoSpikeMat);
+    dTailSp1.position.set(0, 0.07, -0.22);
+    const dTailSp2 = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 4), dinoSpikeMat);
+    dTailSp2.position.set(0, 0.02, -0.4);
+    dinoTail.add(dTailBody, dTailSp1, dTailSp2);
+    dinoTail.visible = false;
+    animGroup.add(dinoTail);
+
     // 🪂 便利アイテム「ふわっとパラシュート（2段ジャンプ滑空時だけ頭上にパッと開く！）」
     const parachuteGroup = new THREE.Group();
     parachuteGroup.position.y = 2.05;
@@ -296,7 +390,13 @@
         heroHead,
         heroAura,
         racerHead,
-        rainbowOrbit
+        rainbowOrbit,
+        schoolHead,
+        randoseru,
+        ninjaHead,
+        ninjaGear,
+        dinoHead,
+        dinoTail
       }
     };
   }
@@ -327,7 +427,7 @@
       this.carObj.group.visible = false;
       scene.add(this.carObj.group);
 
-      // ワールドモード：'planet'（球面歩行） / 'secret-base'（中心ひみつきち） / 'highway-drive'（高速ドライブ）
+      // ワールドモード：'planet'（球面歩行） / 'secret-base'（中心ひみつきち） / 'school-interior'（小学校校内） / 'highway-drive'（高速ドライブ）
       this.worldMode = 'planet';
       this.basePos = new THREE.Vector3(0, -3.5, -5.2);
       this.boostTimer = 0; // 自販機ジュースのスピードブースト残り秒数
@@ -346,6 +446,26 @@
       this.gliding = false;
       this.rainbowHue = 0;
       this.walkCarCooldown = 0;
+
+      // メダルショップ特典（キラキラ星あしあと／スーパーバネぐつ／マイカー塗装）
+      this.shopPerks = {
+        starTrail: false,
+        superSpring: false,
+        carPaint: 'default'
+      };
+      this._trailPool = [];
+      this._trailSpawnCd = 0;
+      const trailGeo = new THREE.OctahedronGeometry(0.12, 0);
+      const trailCols = [0xffd43b, 0xff6b9d, 0x74c0fc, 0x63e6be, 0xd0bfff];
+      for (let i = 0; i < 20; i++) {
+        const m = new THREE.Mesh(
+          trailGeo,
+          new THREE.MeshBasicMaterial({ color: trailCols[i % trailCols.length], transparent: true, opacity: 0.9 })
+        );
+        m.visible = false;
+        scene.add(m);
+        this._trailPool.push({ mesh: m, life: 0, maxLife: 0.75, vel: new THREE.Vector3() });
+      }
 
       // 高速ドライブ状態
       this.driveHwy = null;
@@ -384,6 +504,7 @@
     enterSecretBase(floorY) {
       this.ridingTrain = null;
       this.worldMode = 'secret-base';
+      this.mesh.scale.setScalar(1.0);
       this.basePos.set(0, floorY, -5.0);
       this.up.set(0, 1, 0);
       this.facing.set(0, 0, 1);     // 中央のホログラム司令台を向く
@@ -396,10 +517,30 @@
       this._syncTransform();
     }
 
-    /** 地上の指定位置（エレベーター乗り場前など）へワープ到着する */
+    /** けんちゃん小学校の3D校内へ入場する */
+    enterSchoolInterior(x, z, dirX, dirZ) {
+      this.ridingTrain = null;
+      this.worldMode = 'school-interior';
+      this.mesh.scale.setScalar(0.68); // 教室やドア・クラスメイトにぴったりの小学生サイズ！
+      this.basePos.set(x || 0, 0, z !== undefined ? z : -1.6);
+      this.up.set(0, 1, 0);
+      this.facing.set(dirX || 0, 0, dirZ !== undefined ? dirZ : -1).normalize();
+      this.camForward.copy(this.facing);
+      this.camPitch = 0.08;
+      this.altitude = 0;
+      this.velY = 0;
+      this.grounded = true;
+      this.doubleJumpUsed = false;
+      this.gliding = false;
+      this.mesh.visible = true;
+      this._syncTransform();
+    }
+
+    /** 地上の指定位置（エレベーター乗り場前・学校前など）へワープ到着する */
     teleportToPlanet(entryDir, forwardDir) {
       this.ridingTrain = null;
       this.worldMode = 'planet';
+      this.mesh.scale.setScalar(1.0);
       this.up.copy(entryDir).normalize();
       this.up = KenSphere.WorldRegistry.resolveCollisions(this.up, 0.5, 0.2);
       const fwd = (forwardDir ? forwardDir.clone() : new THREE.Vector3(0, 1, 0));
@@ -452,6 +593,7 @@
     enterHighwayDrive(hwyObj, startTheta) {
       this.ridingTrain = null;
       this.worldMode = 'highway-drive';
+      this.mesh.scale.setScalar(1.0);
       this.driveHwy = hwyObj;
       this.driveTheta = startTheta || 0;
       this.driveLateral = 1.45;
@@ -499,8 +641,14 @@
       c.heroAura.visible = (costumeId === 'hero');
       c.racerHead.visible = (costumeId === 'racer');
       c.rainbowOrbit.visible = (costumeId === 'rainbow');
+      c.schoolHead.visible = (costumeId === 'schoolkid');
+      c.randoseru.visible = (costumeId === 'schoolkid');
+      c.ninjaHead.visible = (costumeId === 'ninja');
+      c.ninjaGear.visible = (costumeId === 'ninja');
+      c.dinoHead.visible = (costumeId === 'dino');
+      c.dinoTail.visible = (costumeId === 'dino');
       if (this.parts.bag) {
-        this.parts.bag.visible = (costumeId !== 'royal');
+        this.parts.bag.visible = (costumeId !== 'royal' && costumeId !== 'schoolkid' && costumeId !== 'ninja' && costumeId !== 'dino');
       }
 
       // 衣装に合わせたTシャツカラー
@@ -511,7 +659,10 @@
         chef: 0xffffff,
         hero: 0x22b8cf,
         racer: 0xfa5252,
-        rainbow: 0xff6b9d
+        rainbow: 0xff6b9d,
+        schoolkid: 0x339af0,
+        ninja: 0x1e293b,
+        dino: 0x2f9e44
       };
       this.parts.shirtMat.color.setHex(shirtColors[costumeId] || 0x339af0);
       this.parts.capMat.color.setHex(costumeId === 'rainbow' ? 0xffd43b : 0xfa5252);
@@ -526,17 +677,29 @@
       this._refreshCarPaint();
     }
 
-    /** スーパーターボ／レーサー衣装時はマイカーがゴールド＆炎も黄金に！ */
+    /** メダルショップ特典（キラキラ足あと／スーパーバネぐつ／マイカーカラー）を同期する */
+    setShopPerks(perks) {
+      Object.assign(this.shopPerks, perks || {});
+      this._refreshCarPaint();
+    }
+
+    /** スーパーターボ／レーサー衣装／ショップ塗装をマイカーに反映 */
     _refreshCarPaint() {
       if (!this.carObj || !this.carObj.group) return;
-      const isGold = this.currentCostume === 'racer' || this.items.superTurbo;
+      const paint = this.shopPerks.carPaint || 'default';
+      const paintMap = {
+        blue: 0x228be6,
+        emerald: 0x12b886,
+        pink: 0xf06595
+      };
+      const isGold = (paint === 'default') && (this.currentCostume === 'racer' || this.items.superTurbo);
       const bodyMesh = this.carObj.group.children[0];
-      if (bodyMesh && bodyMesh.material && bodyMesh.material.color) {
-        bodyMesh.material.color.setHex(isGold ? 0xffd43b : 0xfa5252);
+      if (bodyMesh && bodyMesh.material && bodyMesh.material.color && paint !== 'rainbow') {
+        bodyMesh.material.color.setHex(paintMap[paint] || (isGold ? 0xffd43b : 0xfa5252));
       }
       this.carObj.flames.forEach((f) => {
         if (f.material && f.material.color) {
-          f.material.color.setHex(this.items.superTurbo ? 0xffd43b : 0x4dabf7);
+          f.material.color.setHex(paint === 'emerald' ? 0x63e6be : (paint === 'pink' ? 0xff87ab : (this.items.superTurbo ? 0xffd43b : 0x4dabf7)));
         }
       });
     }
@@ -553,16 +716,18 @@
         return false;
       }
       if (this.grounded) {
-        this.velY = JUMP_VEL;
+        const springMult = (this.worldMode !== 'school-interior' && this.shopPerks.superSpring) ? 1.28 : 1.0;
+        this.velY = this.worldMode === 'school-interior' ? 7.4 : (JUMP_VEL * springMult);
         this.grounded = false;
         this.doubleJumpUsed = false;
         this.gliding = false;
         this.squash = 1.24;
-        KenAudio.playJump();
+        if (springMult > 1) KenAudio.playBoing();
+        else KenAudio.playJump();
         return true;
       }
-      // 便利アイテム「🪂 ふわっとパラシュート」による空中2段ジャンプ＆滑空！
-      if (this.items.parachute && !this.doubleJumpUsed) {
+      // 便利アイテム「🪂 ふわっとパラシュート」による空中2段ジャンプ＆滑空（屋外のみ）
+      if (this.items.parachute && !this.doubleJumpUsed && this.worldMode !== 'school-interior') {
         this.velY = JUMP_VEL * 0.92;
         this.doubleJumpUsed = true;
         this.gliding = true;
@@ -613,7 +778,7 @@
      * 毎フレームの物理・アニメーション更新
      * input: { moveX, moveZ, dash }
      */
-    update(dt, input, cameraMode, secretBase) {
+    update(dt, input, cameraMode, secretBase, schoolInterior) {
       if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
 
       // マイカーでの防音ガラス高速道路ドライブモード！
@@ -686,8 +851,16 @@
           }
         });
 
+        if (this.shopPerks.carPaint === 'rainbow') {
+          this.rainbowHue = (this.rainbowHue + dt * 0.45) % 1;
+          const bodyMesh = this.carObj.group.children[0];
+          if (bodyMesh && bodyMesh.material && bodyMesh.material.color && bodyMesh.material.color.setHSL) {
+            bodyMesh.material.color.setHSL(this.rainbowHue, 0.85, 0.56);
+          }
+        }
         this.mesh.visible = cameraMode !== 'first';
         this._syncHighwayTransform();
+        this._updateStarTrail(dt, false);
         return;
       }
 
@@ -726,6 +899,68 @@
         if (!this.grounded || this.altitude > 0.02) {
           this.velY -= GRAVITY * dt;
           this.altitude += this.velY * dt;
+          if (this.altitude <= 0) {
+            this.altitude = 0;
+            if (!this.grounded && this.velY < -3.0) {
+              this.squash = 0.78;
+              KenAudio.playLand();
+            }
+            this.velY = 0;
+            this.grounded = true;
+          } else {
+            this.grounded = false;
+          }
+        }
+        this._updateLimbs(dt, isMoving, input.dash);
+        this._syncTransform();
+        return;
+      }
+
+      // けんちゃん小学校 3D校内フラット床モードの歩行・ジャンプ処理
+      if (this.worldMode === 'school-interior') {
+        this.mesh.visible = cameraMode !== 'first';
+        this.up.set(0, 1, 0);
+        const camRight = new THREE.Vector3().crossVectors(this.camForward, this.up).normalize();
+        const moveVec = new THREE.Vector3()
+          .addScaledVector(camRight, input.moveX)
+          .addScaledVector(this.camForward, input.moveZ);
+        const moveLen = moveVec.length();
+        const isMoving = moveLen > 0.05;
+
+        if (isMoving) {
+          const moveMag = Math.min(1, moveLen);
+          const moveDir = moveVec.clone().normalize();
+          const shoeBonus = (this.items.rocketShoes ? 1.15 : 1.0) * (this.boostTimer > 0 ? 1.32 : 1.0);
+          const speed = (input.dash ? 7.8 : 4.2) * shoeBonus * moveMag;
+          const ox = this.basePos.x;
+          const oz = this.basePos.z;
+          const nx = ox + moveDir.x * speed * dt;
+          const nz = oz + moveDir.z * speed * dt;
+          if (schoolInterior) {
+            const fixed = schoolInterior.resolvePos(ox, oz, nx, nz, this.altitude);
+            this.basePos.x = fixed.x;
+            this.basePos.z = fixed.z;
+          } else {
+            this.basePos.x = nx;
+            this.basePos.z = nz;
+          }
+          this.facing.lerp(moveDir, Math.min(1, dt * 14));
+          this.facing.y = 0;
+          if (this.facing.lengthSq() > 1e-6) this.facing.normalize();
+          this.walkPhase += dt * (input.dash ? 15.0 : 10.5) * moveMag;
+          if (this.grounded) KenAudio.playStep(input.dash);
+        } else {
+          this.walkPhase = THREE.MathUtils.lerp(this.walkPhase, Math.round(this.walkPhase / Math.PI) * Math.PI, Math.min(1, dt * 8));
+        }
+
+        // 校内ジャンプ物理（トランポリン＆すず＆高い風船にぴったりの高さ・天井クランプ付き）
+        if (!this.grounded || this.altitude > 0.01) {
+          this.velY -= 20.0 * dt;
+          this.altitude += this.velY * dt;
+          if (this.altitude > 1.74) {
+            this.altitude = 1.74;
+            if (this.velY > 0) this.velY = 0;
+          }
           if (this.altitude <= 0) {
             this.altitude = 0;
             if (!this.grounded && this.velY < -3.0) {
@@ -892,6 +1127,50 @@
             this.parts.shirtMat.color.setHSL(this.rainbowHue, 0.85, 0.6);
           }
         }
+        if (this.parts.costumes.dinoTail && this.parts.costumes.dinoTail.visible) {
+          this.parts.costumes.dinoTail.rotation.y = Math.sin(this.walkPhase * 1.4 + performance.now() * 0.004) * 0.38;
+        }
+      }
+      this._updateStarTrail(dt, isMoving && !this.ridingTrain);
+    }
+
+    /** ショップ特典「✨ キラキラ星あしあと」パーティクル更新 */
+    _updateStarTrail(dt, shouldSpawn) {
+      if (!this._trailPool) return;
+      if (this._trailSpawnCd > 0) this._trailSpawnCd -= dt;
+      if (shouldSpawn && this.shopPerks.starTrail && this._trailSpawnCd <= 0) {
+        this._trailSpawnCd = 0.09;
+        for (let i = 0; i < this._trailPool.length; i++) {
+          const p = this._trailPool[i];
+          if (p.life <= 0) {
+            const wp = this.getWorldPosition();
+            const sc = this.worldMode === 'school-interior' ? 0.65 : 1.0;
+            p.mesh.position.copy(wp)
+              .addScaledVector(this.up, 0.16 * sc)
+              .addScaledVector(this.facing, -0.35 * sc);
+            p.vel.copy(this.up).multiplyScalar((0.75 + Math.random() * 0.5) * sc);
+            p.mesh.scale.setScalar(sc);
+            p.mesh.visible = true;
+            p.life = p.maxLife;
+            break;
+          }
+        }
+      }
+      for (let i = 0; i < this._trailPool.length; i++) {
+        const p = this._trailPool[i];
+        if (p.life <= 0) continue;
+        p.life -= dt;
+        if (p.life <= 0) {
+          p.mesh.visible = false;
+          continue;
+        }
+        const ratio = p.life / p.maxLife;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.rotation.y += dt * 5;
+        p.mesh.rotation.x += dt * 4;
+        p.mesh.material.opacity = ratio;
+        const sc = (this.worldMode === 'school-interior' ? 0.65 : 1.0) * (0.4 + ratio * 0.75);
+        p.mesh.scale.setScalar(sc);
       }
     }
 
@@ -901,10 +1180,10 @@
       const mat = new THREE.Matrix4().makeBasis(xAxis, this.up, this.facing);
       this.mesh.quaternion.setFromRotationMatrix(mat);
 
-      if (this.worldMode === 'secret-base') {
+      if (this.worldMode === 'secret-base' || this.worldMode === 'school-interior') {
         this.mesh.position.set(this.basePos.x, this.basePos.y + this.altitude, this.basePos.z);
         this.dropShadow.visible = !this.ridingTrain;
-        this.dropShadow.position.set(this.basePos.x, this.basePos.y + 0.05, this.basePos.z);
+        this.dropShadow.position.set(this.basePos.x, this.basePos.y + 0.03, this.basePos.z);
         this.dropShadow.quaternion.identity();
       } else {
         this.mesh.position.copy(this.up).multiplyScalar(R + this.altitude);
@@ -968,7 +1247,7 @@
 
     /** 現在のワールド3D座標（足元） */
     getWorldPosition() {
-      if (this.worldMode === 'secret-base') {
+      if (this.worldMode === 'secret-base' || this.worldMode === 'school-interior') {
         return new THREE.Vector3(this.basePos.x, this.basePos.y + this.altitude, this.basePos.z);
       }
       if (this.worldMode === 'highway-drive' && this.carObj) {
