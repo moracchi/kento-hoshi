@@ -297,6 +297,24 @@
       this._playTone(900, 260, 0.07, 'triangle', 0.08, 0.055);
       this._playTone(1046.5, 1318.51, 0.16, 'sine', 0.1, 0.14);
     }
+
+    /** 🚁 ヘリコプター離陸音 */
+    playHeliTakeoff() {
+      this._playTone(90, 240, 0.35, 'sawtooth', 0.06, 0);
+      this._playTone(180, 420, 0.4, 'triangle', 0.08, 0.15);
+      this._playTone(523.25, 783.99, 0.25, 'sine', 0.09, 0.35);
+    }
+
+    /** 🚁 ヘリコプターのやさしいローター回転音 */
+    playHeliChop(turbo) {
+      this._playTone(turbo ? 125 : 95, turbo ? 72 : 55, 0.065, 'triangle', 0.042, 0);
+    }
+
+    /** ✏️ えんぴつ削りのガリガリ回転音（削れるほど音程UP！） */
+    playSharpenCrank(progressRatio) {
+      const f = 220 + (progressRatio || 0) * 420;
+      this._playTone(f, f * 1.18, 0.055, 'sawtooth', 0.045, 0);
+    }
   }
 
   global.KenAudio = new SoundManager();

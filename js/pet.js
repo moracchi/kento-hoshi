@@ -389,6 +389,26 @@
         return;
       }
 
+      // 2.5. ヘリコプター飛行中：飛行ペット（ロボ・ドラゴン）は横を並走、ワンちゃん・ねこちゃんは機内でおとなしく同乗！
+      if (player.worldMode === 'helicopter') {
+        if (this.type === 'robo' || this.type === 'dragon') {
+          this.root.visible = true;
+          const pRight = new THREE.Vector3().crossVectors(player.up, player.facing).normalize();
+          this.root.position.copy(player.up).multiplyScalar(R + player.altitude + 1.45 + Math.sin(elapsed * 4.5) * 0.22)
+            .addScaledVector(pRight, 2.35)
+            .addScaledVector(player.facing, -0.4);
+          const xAxis = new THREE.Vector3().crossVectors(player.up, player.facing).normalize();
+          const mat = new THREE.Matrix4().makeBasis(xAxis, player.up, player.facing);
+          this.root.quaternion.setFromRotationMatrix(mat);
+          this._animateModel(dt, elapsed, true);
+        } else {
+          this.root.visible = false;
+          this.up.copy(player.up);
+          this.altitude = player.altitude;
+        }
+        return;
+      }
+
       this.root.visible = true;
 
       // 3. 高速道路マイカー運転中：オープンカーの横（ロボは空中並走、ワンちゃんは助手席横に寄り添う！）

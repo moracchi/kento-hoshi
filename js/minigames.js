@@ -107,6 +107,15 @@
       unit: 'てん',
       duration: 28,
       accent: '#e6399b'
+    },
+    sharpener: {
+      id: 'sharpener',
+      title: '✏️ ぐるぐる！えんぴつ削りチャレンジ！',
+      subtitle: 'ハンドルをぐるぐる回して えんぴつをピンピンに削ろう！（くず捨てもボーナス！）',
+      goal: 18,
+      unit: 'てん',
+      duration: 30,
+      accent: '#5bc3e2'
     }
   };
 
@@ -347,6 +356,7 @@
       else if (id === 'park') this._runParkJumpGame(api);
       else if (id === 'highway') this._runHighwayRaceGame(api);
       else if (id === 'twintower') this._runTwinTowerGame(api);
+      else if (id === 'sharpener') this._runSharpenerGame(api);
     }
 
     _showResult(gameId, score) {
@@ -1598,6 +1608,322 @@
           ctx.fillStyle = p.col;
           ctx.font = 'bold 18px sans-serif';
           ctx.textAlign = 'center';
+          ctx.fillText(p.txt, p.x, p.y);
+          ctx.globalAlpha = 1;
+        }
+
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    }
+
+    /**
+     * 11. ✏️ ぐるぐる！えんぴつ削りチャレンジ！（Asmix PS60 ハンドル手回しミニゲーム）
+     * 画面右のハンドルを指・マウスでぐるぐる回す（またはボタン連打／Spaceキー）で削る！
+     */
+    _runSharpenerGame(api) {
+      const W = 420;
+      const H = 276;
+      this.stageEl.innerHTML =
+        '<canvas id="mgSharpCanvas" class="mg-game-canvas" width="' + W + '" height="' + H + '"></canvas>' +
+        '<div class="mg-sharp-controls">' +
+          '<button id="btnMgCrank" class="mg-lane-btn mg-crank-btn">🔄 ハンドルを ぐるぐる回す！（Space）</button>' +
+          '<button id="btnMgDump" class="mg-lane-btn mg-dump-btn hidden">🗑️ くずケースを捨てる！（+4てん）</button>' +
+        '</div>' +
+        '<div class="mg-canvas-tip">🌀 ハンドルをぐるぐる回すか、ボタン連打でピンピンに削ろう！</div>';
+
+      const cv = document.getElementById('mgSharpCanvas');
+      const ctx = cv.getContext('2d');
+      const btnCrank = document.getElementById('btnMgCrank');
+      const btnDump = document.getElementById('btnMgDump');
+
+      const PENCILS = [
+        { name: 'きいろえんぴつ', body: '#ffd43b', lead: '#212529', pts: 2, need: 100 },
+        { name: 'みずいろえんぴつ', body: '#4dabf7', lead: '#1864ab', pts: 3, need: 110 },
+        { name: 'ももいろえんぴつ', body: '#f783ac', lead: '#c2255c', pts: 3, need: 110 },
+        { name: 'みどりえんぴつ', body: '#51cf66', lead: '#2b8a3e', pts: 3, need: 115 },
+        { name: '🌈 レインボーえんぴつ', body: 'rainbow', lead: '#fab005', pts: 5, need: 130 }
+      ];
+
+      const hubX = 322;
+      const hubY = 148;
+      let crankAngle = 0;
+      let crankVel = 0;
+      let progress = 0;
+      let curPencil = PENCILS[0];
+      let trayFill = 0; // 0..3（3で満タン！捨てると+4ボーナス）
+      let trayFull = false;
+      let sfxAccum = 0;
+      let doneFlash = 0;
+      const shavings = [];
+      const pops = [];
+
+      const pickNextPencil = () => {
+        const r = Math.random();
+        curPencil = r < 0.18 ? PENCILS[4] : PENCILS[Math.floor(Math.random() * 4)];
+        progress = 0;
+      };
+
+      const addTurn = (radDelta) => {
+        if (radDelta <= 0) return;
+        if (trayFull) {
+          pops.push({ x: 146, y: 185, txt: '🗑️ くずを捨ててね！', col: '#ffd43b', life: 0.7 });
+          return;
+        }
+        crankAngle += radDelta;
+        crankVel = Math.min(22, crankVel + radDelta * 4.5);
+        const gain = radDelta * 14.5;
+        progress += gain;
+        sfxAccum += radDelta;
+        if (sfxAccum >= 0.75) {
+          sfxAccum = 0;
+          if (KenAudio.playSharpenCrank) KenAudio.playSharpenCrank(Math.min(1, progress / curPencil.need));
+        }
+        // 削りくずパーティクル生成
+        if (shavings.length < 36) {
+          shavings.push({
+            x: 118 + (Math.random() - 0.5) * 34,
+            y: 128,
+            vx: (Math.random() - 0.5) * 48,
+            vy: 30 + Math.random() * 55,
+            col: curPencil.body === 'rainbow' ? 'hsl(' + Math.floor(Math.random() * 360) + ',90%,62%)' : '#f3d0a4',
+            rot: Math.random() * 6.28,
+            life: 0.95
+          });
+        }
+        if (progress >= curPencil.need) {
+          const c = api.addCombo(true);
+          const mult = c >= 4 ? 2 : 1;
+          const pts = curPencil.pts * mult;
+          api.setScore(api.getScore() + pts);
+          doneFlash = 0.65;
+          KenAudio.playCorrect();
+          pops.push({ x: 140, y: 70, txt: '✨ ピンピン！ +' + pts, col: '#ffe066', life: 0.95 });
+          trayFill++;
+          if (trayFill >= 3) {
+            trayFull = true;
+            btnDump.classList.remove('hidden');
+            pops.push({ x: 146, y: 170, txt: '🗑️ ケース満タン！', col: '#74c0fc', life: 1.0 });
+          }
+          pickNextPencil();
+        }
+      };
+
+      // 円周ドラッグで本当にハンドルをぐるぐる回せる操作！
+      let dragActive = false;
+      let lastAng = 0;
+      const getCanvasPos = (e) => {
+        const r = cv.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+      };
+      const onDown = (e) => {
+        e.preventDefault();
+        const p = getCanvasPos(e);
+        if (trayFull && p.x > 82 && p.x < 210 && p.y > 135 && p.y < 248) {
+          dumpTray();
+          return;
+        }
+        dragActive = true;
+        lastAng = Math.atan2(p.y - hubY, p.x - hubX);
+        addTurn(0.65); // タップだけでも少し回る親切設計！
+      };
+      const onMove = (e) => {
+        if (!dragActive) return;
+        e.preventDefault();
+        const p = getCanvasPos(e);
+        const ang = Math.atan2(p.y - hubY, p.x - hubX);
+        let diff = ang - lastAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        lastAng = ang;
+        if (Math.abs(diff) > 0.02 && Math.abs(diff) < 1.8) {
+          addTurn(Math.abs(diff) * 1.35);
+        }
+      };
+      const onUp = () => { dragActive = false; };
+
+      const dumpTray = () => {
+        if (!trayFull) return;
+        trayFull = false;
+        trayFill = 0;
+        btnDump.classList.add('hidden');
+        api.setScore(api.getScore() + 4);
+        KenAudio.playCoin();
+        pops.push({ x: 146, y: 160, txt: '🗑️ ピカピカ！ +4', col: '#63e6be', life: 0.95 });
+      };
+
+      const onBtnCrank = (e) => {
+        e.preventDefault();
+        addTurn(1.55);
+      };
+      const onKey = (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault();
+          if (trayFull) dumpTray();
+          else addTurn(1.55);
+        }
+      };
+
+      cv.addEventListener('pointerdown', onDown);
+      cv.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+      btnCrank.addEventListener('pointerdown', onBtnCrank);
+      btnDump.addEventListener('click', dumpTray);
+      window.addEventListener('keydown', onKey);
+      this.cleanupFn = () => {
+        cv.removeEventListener('pointerdown', onDown);
+        cv.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        btnCrank.removeEventListener('pointerdown', onBtnCrank);
+        btnDump.removeEventListener('click', dumpTray);
+        window.removeEventListener('keydown', onKey);
+      };
+
+      let lastT = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(0.05, (now - lastT) / 1000);
+        lastT = now;
+        const sec = now / 1000;
+        crankVel *= Math.pow(0.08, dt);
+        if (doneFlash > 0) doneFlash = Math.max(0, doneFlash - dt);
+
+        // 明るい勉強机背景
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#e7f5ff');
+        bg.addColorStop(0.75, '#f8fafc');
+        bg.addColorStop(1, '#e6cba8');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 現在の鉛筆名＆進捗バー
+        const pct = Math.min(1, progress / curPencil.need);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('✏️ ' + curPencil.name + '（' + Math.round(pct * 100) + '%）', 14, 24);
+        ctx.fillStyle = '#dee2e6';
+        ctx.fillRect(14, 32, 232, 12);
+        ctx.fillStyle = pct > 0.85 ? '#51cf66' : '#339af0';
+        ctx.fillRect(14, 32, 232 * pct, 12);
+
+        // 1. 左にささる鉛筆（削れるほど先端がキュッと尖る！）
+        const penCol = curPencil.body === 'rainbow'
+          ? 'hsl(' + Math.floor((sec * 160) % 360) + ',88%,58%)'
+          : curPencil.body;
+        const penWobble = Math.sin(crankAngle * 2) * Math.min(2.5, crankVel * 0.4);
+        ctx.save();
+        ctx.translate(0, penWobble);
+        ctx.fillStyle = penCol;
+        ctx.fillRect(14, 102, 82, 24);
+        ctx.fillStyle = '#f783ac';
+        ctx.fillRect(6, 102, 12, 24);
+        // 鉛筆の木部＆芯の尖り具合プレビュー（上部吹き出し）
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#5bc3e2';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(14, 52, 88, 36, 10); ctx.fill(); ctx.stroke();
+        // 先端プレビュー
+        const tipSharp = 2 + pct * 22;
+        ctx.fillStyle = penCol;
+        ctx.fillRect(22, 62, 28, 16);
+        ctx.fillStyle = '#f5d0a9';
+        ctx.beginPath();
+        ctx.moveTo(50, 62); ctx.lineTo(50 + tipSharp, 70); ctx.lineTo(50, 78); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = curPencil.lead;
+        ctx.beginPath();
+        ctx.moveTo(50 + tipSharp * 0.62, 66); ctx.lineTo(50 + tipSharp + 4, 70); ctx.lineTo(50 + tipSharp * 0.62, 74); ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        // 2. Asmix PS60 えんぴつ削り本体（水色ボディ＋白顔＋2本ツマミ＋スモークくずケース）
+        // 水色の背面ボディ
+        ctx.fillStyle = '#5bc3e2';
+        ctx.beginPath(); ctx.roundRect(144, 62, 102, 184, 18); ctx.fill();
+        // 上部の白いツマミ2本
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(108, 46, 14, 24, 4); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(134, 46, 14, 24, 4); ctx.fill(); ctx.stroke();
+        // 白い正面フェイス
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.roundRect(92, 64, 106, 78, 14); ctx.fill();
+        // 鉛筆の穴
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.arc(106, 114, 11, 0, Math.PI * 2); ctx.fill();
+        // スモーク透明くずケース（Asmix PS60）
+        ctx.fillStyle = trayFull ? 'rgba(224, 49, 49, 0.72)' : 'rgba(24, 36, 48, 0.78)';
+        ctx.beginPath(); ctx.roundRect(92, 140, 106, 106, 10); ctx.fill();
+        // 溜まった削りくず山
+        const fillH = Math.min(82, (trayFill / 3) * 76 + pct * 22);
+        if (fillH > 2) {
+          ctx.fillStyle = '#e8c396';
+          ctx.fillRect(98, 242 - fillH, 94, fillH);
+        }
+        // Asmix PS60 印刷ロゴ
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('Asmix', 145, 224);
+        ctx.font = 'bold 8px sans-serif';
+        ctx.fillText('PENCIL SHARPENER PS60', 145, 237);
+
+        // 舞い散る削りくず
+        for (let i = shavings.length - 1; i >= 0; i--) {
+          const s = shavings[i];
+          s.life -= dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vy += 120 * dt;
+          if (s.life <= 0 || s.y > 240) { shavings.splice(i, 1); continue; }
+          ctx.fillStyle = s.col;
+          ctx.fillRect(s.x, s.y, 7, 4);
+        }
+
+        // 3. 右側：回せる大きな手回しクランクハンドル！
+        ctx.strokeStyle = 'rgba(91, 195, 226, 0.45)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.arc(hubX, hubY, 64, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 白い歯車ハブ
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(hubX, hubY, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // 水色のクランクアーム＆つまみ
+        const gx = hubX + Math.cos(crankAngle) * 58;
+        const gy = hubY + Math.sin(crankAngle) * 58;
+        ctx.strokeStyle = '#5bc3e2';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(hubX, hubY); ctx.lineTo(gx, gy); ctx.stroke();
+        ctx.fillStyle = '#1c9cf6';
+        ctx.beginPath(); ctx.arc(gx, gy, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🌀', gx, gy + 1);
+
+        ctx.fillStyle = '#1864ab';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText('ここを ぐるぐる！', hubX, 238);
+
+        // 完成ピカピカエフェクト＆ポップ
+        if (doneFlash > 0) {
+          ctx.fillStyle = 'rgba(255, 224, 102,' + (doneFlash * 0.4) + ')';
+          ctx.fillRect(0, 0, W, H);
+        }
+        for (let i = pops.length - 1; i >= 0; i--) {
+          const p = pops[i];
+          p.life -= dt;
+          p.y -= dt * 34;
+          if (p.life <= 0) { pops.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.min(1, p.life * 1.8);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(p.txt, p.x + 1, p.y + 1);
+          ctx.fillStyle = p.col;
           ctx.fillText(p.txt, p.x, p.y);
           ctx.globalAlpha = 1;
         }

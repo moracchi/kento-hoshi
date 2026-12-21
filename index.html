@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <!-- 3D 描画用キャンバス -->
@@ -31,8 +31,8 @@
       </p>
       <div class="title-chips">
         <span class="chip chip-yellow">🎒 おつかい＆きせかえ</span>
-        <span class="chip chip-blue">🚗 高速IC＆マイカー爆走</span>
-        <span class="chip chip-pink">🏙️ ツインタワー＆全10種ミニゲーム</span>
+        <span class="chip chip-blue">🚁 ヘリ空の旅＆🚗 高速IC</span>
+        <span class="chip chip-pink">🏙️ ツインタワー＆✏️ 全11種ゲーム</span>
         <span class="chip chip-purple">🏠 マイルーム＆🏫 校内3D探検</span>
       </div>
       <button id="btnStart" class="btn-start">
@@ -124,6 +124,11 @@
         <button id="btnTrainHorn" class="btn-train-sub btn-horn">📯 クラクション</button>
         <button id="btnTrainAnnounce" class="btn-train-sub btn-announce">📢 アナウンス</button>
       </div>
+      <div id="heliControlsRow" class="train-controls-row hidden">
+        <button id="btnHeliUp" class="btn-train-sub btn-heli-up">⬆️ じょうしょう</button>
+        <button id="btnHeliDown" class="btn-train-sub btn-heli-down">⬇️ かこう</button>
+        <button id="btnHeliCam" class="btn-train-sub btn-heli-cam">🎥 ヘリ視点</button>
+      </div>
       <button id="btnQuestAction" class="btn-quest-action hidden">
         <span id="questActionText">📦 おにぎりを受け取る！</span>
       </button>
@@ -187,10 +192,12 @@
           <ul class="spot-list">
             <li><strong>🎒 おつかいクエスト＆きせかえ</strong>：光の柱をめぐっておつかいを達成すると、王冠・運転士・コックなどの<strong>3Dきせかえ</strong>と<strong>便利アイテム</strong>がもらえるよ！</li>
             <li><strong>🚗 高速道路IC＆マイカー</strong>：みなみIC・きたICからオープンカーで防音ガラス高速道路を爆走できるよ！</li>
+            <li><strong>🚁 ヘリポート＆スカイヘリ空の旅！</strong>：中央＆うらがわのヘリポートに停まっているヘリコプターに乗って、けんと星の空を自由に大冒険！<strong>🎥 チェイス／👀 コックピット／🦅 真下ビュー／🌏 パノラマ</strong>の4視点で星を眺めながら、空に浮かぶ6つのゴールドリング（🪙+3）をくぐろう！</li>
+            <li><strong>✏️ えんぴつ削りモニュメント（Asmix PS60）</strong>：巨大な水色のえんぴつ削りモニュメントが登場！ハンドルを指やマウスで実際にぐるぐる回して鉛筆を削る新ミニゲーム（くずケース捨てボーナス付き！）であそべるよ！</li>
             <li><strong>🏙️ けんちゃんツインタワー（新ランドマーク！）</strong>：青＆ピンクのめくれ窓タワーと水辺リフレクション広場が登場！昼・夕方（マジックアワー）・夜（サーチライト＆ネオンイルミ）で演出が変化し、<strong>🛗 歩ける屋上展望デッキ＆スカイダイブ台</strong>、<strong>✨ 4種イルミネーション切替</strong>、<strong>⛲ 音楽ふんすいショー</strong>、<strong>📸 記念フォト撮影＆保存</strong>、<strong>🎮 イルミ・ライトアップ大作戦！</strong>であそべるよ！空には<strong>🎈 遊覧ひこうせん「ツインタワー号」</strong>も飛んでいるよ！</li>
             <li><strong>🏠 けんちゃん家（3Dマイルーム！）</strong>：おうちの中へ入ると、<strong>🎨 おえかきボード</strong>（描いた絵が壁の額縁＆イーゼルに飾られるよ！）、<strong>📺 ライブ3Dテレビ（5ch）</strong>、<strong>🛏️ ぽよんベッド（ひとやすみで時間切替＆元気UP）</strong>、<strong>🎹 弾けるミニピアノ</strong>、<strong>🏆 ガチャフィギュア棚</strong>、<strong>🍰 おやつテーブル</strong>であそべるよ！</li>
             <li><strong>🏫 けんちゃん小学校（校内3D探検！）</strong>：校舎の中へ入ると、2ねん1くみ・スマイルルーム・プレイルーム・すずのま・Aそうこ・こうちょうしつ・すいそうのみち・しょくいんしつ等<strong>全11エリア</strong>を探検！ボウリング・ガチャ・ふうせん・逃げるねこ等のしかけで<strong>「3Dさんすう学校 大ぼうけん！」</strong>を遊べるよ！</li>
-            <li><strong>🎮 全10種のミニゲーム</strong>：ツインタワー・小学校（黒板＆校内3D）・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
+            <li><strong>🎮 全11種のミニゲーム</strong>：えんぴつ削り・ツインタワー・小学校（黒板＆校内3D）・ファミレス・けんちゃん家・コンビニ・駅・公園・高速IC・ひみつきちで⭐を集めよう！</li>
             <li><strong>🛗 ほしエレベーター</strong>：地層や鉱石を眺めながら星の中心ひみつきちやうらがわへ行けるよ</li>
             <li><strong>🪙 メダルショップ＆ガチャ</strong>：街やミニゲーム・学校でためた<strong>ほしコイン（メダル）</strong>を右上の🪙ボタンで使おう！ガチャ図鑑・限定きせかえ＆ペット（ねこ・ドラゴン）・レインボーマイカー・キラキラ足あと・5連花火・校内虹カードがゲットできるよ！</li>
             <li><strong>🎆 街のギミック</strong>：ぽよん大ジャンプ台・打ち上げ花火・ほしコイン・スピードUP自販機を探してみてね</li>
@@ -389,7 +396,7 @@
         <h2>⭐ けんと星 スポットてちょう</h2>
         <button id="btnCloseMap" class="btn-close-modal" aria-label="とじる">✕</button>
       </div>
-      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 10</div>
+      <div class="map-star-summary" id="mapStarSummary">あつめたスター：0 / 11</div>
       <div id="mapWarpHint" class="map-warp-hint hidden">📡 どこでもワープ装置 ON！ 下のばしょをタップで一発ワープできるよ！</div>
       <div class="map-section-title">🎮 ミニゲームきろく</div>
       <div id="mapGamesList" class="map-games-list"></div>
@@ -695,20 +702,21 @@
 
   <!-- ライブラリとゲームスクリプト（ビルド不要でそのまま動作） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/math-sphere.js?v=15"></script>
-  <script src="js/textures.js?v=15"></script>
-  <script src="js/audio.js?v=15"></script>
-  <script src="js/world-infra.js?v=15"></script>
-  <script src="js/twin-towers.js?v=15"></script>
-  <script src="js/world-buildings.js?v=15"></script>
-  <script src="js/secret-base.js?v=15"></script>
-  <script src="js/school-interior.js?v=15"></script>
-  <script src="js/house-interior.js?v=15"></script>
-  <script src="js/minigames.js?v=15"></script>
-  <script src="js/shop.js?v=15"></script>
-  <script src="js/quests.js?v=15"></script>
-  <script src="js/pet.js?v=15"></script>
-  <script src="js/player.js?v=15"></script>
-  <script src="js/main.js?v=15"></script>
+  <script src="js/math-sphere.js?v=16"></script>
+  <script src="js/textures.js?v=16"></script>
+  <script src="js/audio.js?v=16"></script>
+  <script src="js/world-infra.js?v=16"></script>
+  <script src="js/twin-towers.js?v=16"></script>
+  <script src="js/heli-monument.js?v=16"></script>
+  <script src="js/world-buildings.js?v=16"></script>
+  <script src="js/secret-base.js?v=16"></script>
+  <script src="js/school-interior.js?v=16"></script>
+  <script src="js/house-interior.js?v=16"></script>
+  <script src="js/minigames.js?v=16"></script>
+  <script src="js/shop.js?v=16"></script>
+  <script src="js/quests.js?v=16"></script>
+  <script src="js/pet.js?v=16"></script>
+  <script src="js/player.js?v=16"></script>
+  <script src="js/main.js?v=16"></script>
 </body>
 </html>

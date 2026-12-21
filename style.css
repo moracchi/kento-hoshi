@@ -1204,10 +1204,11 @@ body {
 .mg-pill {
   flex: 1;
   text-align: center;
-  padding: 6px 8px;
+  padding: 6px 6px;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 900;
+  white-space: nowrap;
 }
 
 .pill-time  { background: #fff0f6; color: #c2255c; }
@@ -3307,4 +3308,40 @@ body.in-house .announce-banner {
 .photo-btn-exit {
   background: rgba(255, 255, 255, 0.92);
   color: #212529;
+}
+
+/* =========================================================
+   🚁 ヘリコプター操縦バー ＆ ✏️ えんぴつ削りミニゲームUI
+   ========================================================= */
+.btn-heli-up {
+  background: linear-gradient(180deg, #4dabf7, #1c7ed6);
+  color: #ffffff;
+  border-color: #ffffff;
+}
+.btn-heli-down {
+  background: linear-gradient(180deg, #ffa94d, #e8590c);
+  color: #ffffff;
+  border-color: #ffffff;
+}
+.btn-heli-cam {
+  background: linear-gradient(180deg, #9775fa, #7048e8);
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+.mg-sharp-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mg-crank-btn {
+  flex: 1;
+  background: linear-gradient(180deg, #5bc3e2, #1c9cf6);
+  box-shadow: 0 4px 0 #1864ab;
+}
+.mg-dump-btn {
+  flex: 1;
+  background: linear-gradient(180deg, #ff8787, #e03131);
+  box-shadow: 0 4px 0 #a61e1e;
+  animation: pulseBtn 0.7s ease-in-out infinite;
 }

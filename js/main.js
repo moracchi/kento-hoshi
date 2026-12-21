@@ -88,6 +88,10 @@
   const trainControlsRow = document.getElementById('trainControlsRow');
   const btnTrainHorn = document.getElementById('btnTrainHorn');
   const btnTrainAnnounce = document.getElementById('btnTrainAnnounce');
+  const heliControlsRow = document.getElementById('heliControlsRow');
+  const btnHeliUp = document.getElementById('btnHeliUp');
+  const btnHeliDown = document.getElementById('btnHeliDown');
+  const btnHeliCam = document.getElementById('btnHeliCam');
   const btnQuestAction = document.getElementById('btnQuestAction');
   const questActionText = document.getElementById('questActionText');
   const btnSpotAction = document.getElementById('btnSpotAction');
@@ -262,6 +266,15 @@
       showAnnounce(msg);
     }
   });
+  const heliSystem = KenHeliMonument.buildHeliSystem(surfaceGroup, {
+    onEarnCoins: function (amount) {
+      miniGames.addCoins(amount || 1);
+    },
+    onAnnounce: function (msg) {
+      showAnnounce(msg);
+    }
+  });
+  const sharpenerMonument = KenHeliMonument.buildPencilSharpenerMonument(surfaceGroup);
   const buildings = KenBuildings.buildAllBuildings(surfaceGroup);
 
   const secretBase = KenSecretBase.buildSecretBase(scene);
@@ -441,6 +454,9 @@
     secretBase.refreshBoard(stats);
   }
   miniGames.onProgressChange = syncStarUI;
+  miniGames.onClose = function () {
+    if (sharpenerMonument) sharpenerMonument.triggerCelebrationSpin();
+  };
   syncStarUI(miniGames.getStats());
 
   houseInterior = KenHouseInterior.buildHouseInterior(scene, {
@@ -467,6 +483,7 @@
       schoolInterior.setTimeMode(t.key);
       houseInterior.setTimeMode(t.key);
       twinTowers.setTimeMode(t.key);
+      heliSystem.setTimeMode(t.key);
       applyTimeVisuals(1, true);
       player.activateSpeedBoost(20);
       if (t.key === 'day') {
@@ -1353,6 +1370,7 @@
     schoolInterior.setTimeMode(t.key);
     if (houseInterior) houseInterior.setTimeMode(t.key);
     twinTowers.setTimeMode(t.key);
+    heliSystem.setTimeMode(t.key);
     if (player.worldMode === 'school-interior') {
       showAnnounce(
         t.key === 'night'
@@ -1389,6 +1407,13 @@
   function cycleCameraMode() {
     KenAudio.unlock();
     KenAudio.playClick();
+    if (player.worldMode === 'helicopter') {
+      const hm = heliSystem.cycleCamMode();
+      camIconEl.textContent = hm.icon;
+      camLabelEl.textContent = hm.label;
+      showAnnounce(hm.icon + ' ヘリ視点：' + hm.label);
+      return;
+    }
     camModeIdx = (camModeIdx + 1) % CAMERA_MODES.length;
     const m = CAMERA_MODES[camModeIdx];
     camIconEl.textContent = m.icon;
@@ -1412,8 +1437,8 @@
   /* ---------- 方角コンパス＆スポット手帳 ---------- */
   const navTargets = KenSphere.WorldRegistry.landmarks.slice();
   let navIndex = 0;
-  const twinIdx = navTargets.findIndex((l) => l.id === 'twin-towers');
-  if (twinIdx >= 0) navIndex = twinIdx;
+  const heliIdx = navTargets.findIndex((l) => l.id === 'heliport-main');
+  if (heliIdx >= 0) navIndex = heliIdx;
 
   compassBar.addEventListener('click', () => {
     KenAudio.unlock();
@@ -1448,7 +1473,7 @@
     });
 
     // スポット一覧（📡どこでもワープ装置があればワンタップワープ！なければコンパス設定）
-    const canWarp = questMgr.hasItem('warpDevice') && !player.ridingTrain && player.worldMode !== 'highway-drive';
+    const canWarp = questMgr.hasItem('warpDevice') && !player.ridingTrain && player.worldMode !== 'highway-drive' && player.worldMode !== 'helicopter';
     if (mapWarpHint) mapWarpHint.classList.toggle('hidden', !canWarp);
     if (mapSpotsTitle) {
       mapSpotsTitle.textContent = canWarp
@@ -1546,6 +1571,8 @@
           // 建物の中心ではなく少し手前へ安全ワープ
           if (lm.id === 'twin-towers') {
             player.teleportToPlanet(twinTowers.plazaFrontDir, twinTowers.basis.forward.clone().negate());
+          } else if (lm.id === 'pencil-sharpener') {
+            player.teleportToPlanet(sharpenerMonument.entryDir, sharpenerMonument.basis.forward.clone().negate());
           } else {
             const b = KenSphere.buildTangentBasis(lm.dir, 0);
             const safeDir = lm.dir.clone().multiplyScalar(R).addScaledVector(b.forward, 6.2).normalize();
@@ -1808,6 +1835,9 @@
   let gameStarted = false;
   const keys = {};
   let dashToggle = false;
+  let heliUpHold = false;
+  let heliDownHold = false;
+  let jumpHold = false;
   const joyState = { active: false, pointerId: null, x: 0, y: 0 };
   const dragState = { active: false, pointerId: null, lastX: 0, lastY: 0, velYaw: 0, velPitch: 0 };
 
@@ -1843,7 +1873,7 @@
     if (e.code === 'Space') {
       e.preventDefault();
       KenAudio.unlock();
-      player.jump();
+      if (player.worldMode !== 'helicopter') player.jump();
     } else if (e.code === 'KeyE') {
       if (activeQuestActionCache) {
         triggerQuestAction();
@@ -1978,16 +2008,41 @@
   window.addEventListener('blur', () => {
     resetJoystick({});
     endCanvasDrag({});
+    heliUpHold = false;
+    heliDownHold = false;
+    jumpHold = false;
   });
 
-  // ジャンプ＆ダッシュボタン
+  // ジャンプ＆ダッシュボタン（ヘリ飛行中はジャンプ長押し＝上昇！）
   btnJump.addEventListener('pointerdown', (e) => {
     if (isInputLocked()) return;
     e.preventDefault();
     e.stopPropagation();
     KenAudio.unlock();
-    player.jump();
+    jumpHold = true;
+    if (player.worldMode !== 'helicopter') player.jump();
   });
+  const endJumpHold = () => { jumpHold = false; };
+  btnJump.addEventListener('pointerup', endJumpHold);
+  btnJump.addEventListener('pointercancel', endJumpHold);
+  window.addEventListener('pointerup', endJumpHold);
+
+  // ヘリコプター専用 高度＆視点ボタン
+  if (btnHeliUp) {
+    btnHeliUp.addEventListener('pointerdown', (e) => { e.preventDefault(); KenAudio.unlock(); heliUpHold = true; });
+    const endUp = () => { heliUpHold = false; };
+    btnHeliUp.addEventListener('pointerup', endUp);
+    btnHeliUp.addEventListener('pointercancel', endUp);
+    window.addEventListener('pointerup', endUp);
+  }
+  if (btnHeliDown) {
+    btnHeliDown.addEventListener('pointerdown', (e) => { e.preventDefault(); KenAudio.unlock(); heliDownHold = true; });
+    const endDown = () => { heliDownHold = false; };
+    btnHeliDown.addEventListener('pointerup', endDown);
+    btnHeliDown.addEventListener('pointercancel', endDown);
+    window.addEventListener('pointerup', endDown);
+  }
+  if (btnHeliCam) btnHeliCam.addEventListener('click', cycleCameraMode);
 
   btnDash.addEventListener('pointerdown', (e) => {
     if (isInputLocked()) return;
@@ -2083,6 +2138,19 @@
   if (btnTrainAnnounce) btnTrainAnnounce.addEventListener('click', triggerTrainAnnounce);
 
   function triggerSpotAction() {
+    if (player.worldMode === 'helicopter') {
+      KenAudio.unlock();
+      heliUpHold = false;
+      heliDownHold = false;
+      const padName = heliSystem.exitHeli(player);
+      const m = CAMERA_MODES[camModeIdx];
+      camIconEl.textContent = m.icon;
+      camLabelEl.textContent = m.label;
+      if (heliControlsRow) heliControlsRow.classList.add('hidden');
+      camInitialized = false;
+      showAnnounce(padName ? '🛬 ' + padName + 'に ナイス着陸！' : '🛬 けんと星に ぶじ着陸したよ！');
+      return;
+    }
     if (player.worldMode === 'highway-drive') {
       KenAudio.unlock();
       const ic = player.exitHighwayDrive();
@@ -2105,6 +2173,14 @@
       exitHouseInterior();
     } else if (sp.type === 'house-action') {
       if (houseInterior) houseInterior.triggerSpotAction(sp);
+    } else if (sp.type === 'board-heli') {
+      resetJoystick({});
+      heliSystem.enterHeli(player);
+      const hm = heliSystem.getCamMode();
+      camIconEl.textContent = hm.icon;
+      camLabelEl.textContent = hm.label;
+      camInitialized = false;
+      showAnnounce('🚁 ヘリコプター離陸！ ⬆️上昇・⬇️下降・🎥視点切替で けんと星を空から楽しもう！');
     } else if (sp.type === 'twin-tower') {
       resetJoystick({});
       openTwinTowerModal();
@@ -2223,14 +2299,45 @@
       }
     }
 
-    // スピードメーター表示制御（高速ドライブ中のみ表示）
+    // スピードメーター＆高度計表示制御（高速ドライブ＆ヘリ飛行中）
     if (speedoBox) {
       if (player.worldMode === 'highway-drive') {
         speedoBox.classList.remove('hidden');
         speedoBox.textContent = '🚗 ' + player.getDriveKmh() + ' km/h';
+      } else if (player.worldMode === 'helicopter') {
+        speedoBox.classList.remove('hidden');
+        speedoBox.textContent = '🚁 高度 ' + heliSystem.getAltitude() + 'm / ' + heliSystem.getSpeedKmh() + ' km/h';
       } else {
         speedoBox.classList.add('hidden');
       }
+    }
+
+    if (heliControlsRow) {
+      heliControlsRow.classList.toggle('hidden', player.worldMode !== 'helicopter');
+    }
+
+    // 🚁 ヘリコプター飛行中の HUD
+    if (player.worldMode === 'helicopter') {
+      const hm = heliSystem.getCamMode();
+      areaIconEl.textContent = '🚁';
+      areaNameEl.textContent = 'ヘリ飛行（' + hm.label + '）';
+      btnTrainAction.classList.add('hidden');
+      if (trainControlsRow) trainControlsRow.classList.add('hidden');
+      btnSpotAction.className = 'btn-spot theme-highway';
+      spotActionText.textContent = '🛬 ここで着陸して おりる' + keySuffix;
+      if (navTargets.length > 0) {
+        const target = navTargets[navIndex];
+        const dist = Math.round(KenSphere.arcDistance(player.up, target.dir));
+        compassTarget.textContent = target.icon + ' ' + target.name + 'まで ' + dist + 'm';
+        const toTarget = target.dir.clone().addScaledVector(player.up, -target.dir.dot(player.up));
+        if (toTarget.lengthSq() > 1e-6) {
+          toTarget.normalize();
+          const camRight = new THREE.Vector3().crossVectors(player.camForward, player.up).normalize();
+          const ang = THREE.MathUtils.radToDeg(Math.atan2(toTarget.dot(camRight), toTarget.dot(player.camForward)));
+          compassArrow.style.transform = 'rotate(' + ang.toFixed(1) + 'deg)';
+        }
+      }
+      return;
     }
 
     // 高速道路ドライブ中の HUD
@@ -2469,7 +2576,12 @@
     let desiredTarget = new THREE.Vector3();
     let desiredUp = player.up.clone();
 
-    if (player.worldMode === 'highway-drive') {
+    if (player.worldMode === 'helicopter') {
+      const shot = heliSystem.getCameraTransform(player, elapsed);
+      desiredPos.copy(shot.desiredPos);
+      desiredTarget.copy(shot.desiredTarget);
+      desiredUp.copy(shot.desiredUp);
+    } else if (player.worldMode === 'highway-drive') {
       // 防音ガラス高速道路マイカー運転カメラ（ガラス天井内に収まり爽快感MAX！）
       const carPos = player.carObj.group.position;
       if (mode === 'first') {
@@ -2659,6 +2771,8 @@
         const totalCoins = miniGames.addCoins(1);
         showAnnounce('🪙 ツインタワー屋上コイン ゲット！（計 ' + totalCoins + 'まい）');
       });
+      heliSystem.update(dt, elapsed);
+      sharpenerMonument.update(dt, elapsed);
     }
     applyTimeVisuals(dt, false);
 
@@ -2680,8 +2794,14 @@
       if (keys['KeyS'] || keys['ArrowDown']) mz -= 1;
 
       const isDash = dashToggle || !!(keys['ShiftLeft'] || keys['ShiftRight']);
-      player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key, secretBase, schoolInterior, houseInterior);
-      player.checkHighwayPedestrianBounce(dt, highway);
+      if (player.worldMode === 'helicopter') {
+        const ascend = heliUpHold || jumpHold || !!keys['Space'] || !!keys['KeyR'];
+        const descend = heliDownHold || !!keys['ControlLeft'] || !!keys['ControlRight'] || !!keys['KeyX'] || !!keys['KeyZ'];
+        heliSystem.updateFlight(dt, elapsed, player, { moveX: mx, moveZ: mz, dash: isDash, ascend, descend });
+      } else {
+        player.update(dt, { moveX: mx, moveZ: mz, dash: isDash }, CAMERA_MODES[camModeIdx].key, secretBase, schoolInterior, houseInterior);
+        player.checkHighwayPedestrianBounce(dt, highway);
+      }
       pet.update(dt, elapsed, player, elevRide, schoolInterior, houseInterior);
       updateHUD();
     } else if (gameStarted && player.worldMode === 'planet' && player.ridingTrain) {
